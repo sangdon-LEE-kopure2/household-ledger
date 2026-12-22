@@ -41,7 +41,7 @@
   - 카드·카테고리는 번호나 이름 일부를 입력하고 Enter로 고른다 (선택지는 그 칸에 커서가 있을 때만 표시).
   - 저장하면 날짜만 남기고 폼을 초기화하고 사용처 칸으로 돌아가 연속 입력.
   - 금액은 천 단위 콤마로 표시.
-  - 저장한 내역은 모든 칸을 고칠 수 있다. 목록의 "수정"을 누르면 위 입력 폼이 수정 모드가 되고(같은 키보드 흐름), Enter/Ctrl+Enter로 수정 저장, Esc로 취소.
+  - 저장한 내역은 모든 칸을 고칠 수 있다. 목록의 "수정"을 누르면 위 입력 폼이 수정 모드가 되고(같은 키보드 흐름), Enter/Ctrl+Enter로 저장(버튼 이름은 "수정"), Esc로 취소.
 - **실데이터는 코드와 git에 절대 넣지 않는다.** 실제 거래 내역은 사용자가 앱에서 입력하거나 JSON 가져오기로 브라우저(localStorage)에만 넣는다.
   - 소스 코드, 테스트, 시드, 커밋, PR, 스크린샷에는 샘플 데이터만 쓴다.
   - 실데이터 JSON 파일은 `private/` 폴더나 `*.ledger.json` 이름으로만 둔다 (둘 다 .gitignore 됨).
@@ -51,12 +51,27 @@
 - 처음 실행하면 샘플 5건이 든 "샘플" 사용자로 시작한다. 샘플 사용처는 "샘플/예시/테스트"가 들어간 이름으로 한다.
 - 지출은 세 종류: **일시불 / 할부 / 고정지출**. 화면은 탭으로 나누고 Alt+1/2/3으로 바꾼다.
   - 할부: 구매일·월 결제액·개월 수만 저장. 구매일이 속한 기간이 1회차이고, 회차와 결제 후 잔액은 계산한다.
-  - 고정지출: 한 번 등록하면 매 기간 나온다. 결제수단은 카드 6종 또는 계좌이체. 매달 금액이 다르면 그 기간 금액만 따로 저장(amountByPeriod). 지난 기간 기록이 남도록 삭제 대신 "해지"(endPeriod).
+  - 고정지출: 한 번 등록하면 매 기간 나온다. 결제수단은 그 사용자의 카드 또는 계좌이체. 매달 금액이 다르면 그 기간 금액만 따로 저장(amountByPeriod). 지난 기간 기록이 남도록 삭제 대신 "해지"(endPeriod).
 - **"기간"(가계부의 한 달)은 사용자별 설정.** 시작일(1~28)과 카드 결제일(표시용)을 사용자마다 저장한다. 시작일 18이면 12/18~1/17이 "2026-12" 기간 (`src/domain/period.ts`).
+  - **카드마다 이용기간이 다를 수 있다** (예: 국민 18일~17일, 현대 20일~19일). 카드 목록에 카드별 시작일(`startDay`)을 두고, 없으면 기간 설정의 기본 시작일을 쓴다 (`cardPeriod`).
+  - 일시불·할부 회차·카드 고정지출은 **그 카드의** 기간으로 계산한다. 같은 기간 키는 카드가 달라도 같은 결제 달이다.
+  - 상단 기간 표시는 카드들 중 가장 이른 시작일 ~ 가장 늦은 끝날, 그 아래에 시작일별 카드와 기간을 작게 보여 준다 (`periodSpan`).
+  - 계좌이체는 기본 시작일 기준 기간이 끝나는 달의 날짜로 나온다.
   - 카드 고정지출은 이용기간 안의 날짜, 계좌이체는 기간이 끝나는 달(결제하는 달)의 날짜로 나온다.
 - 상단 합계는 사용자 시트와 같은 구성: 일시불, 카드 고정지출, 할부, 카드 합계, 계좌이체, 총합. 카드별은 일시불+할부+카드 고정지출, 카테고리별은 일시불+할부.
 
-## 카드 (색상 배지로 표시)
+## 카드·카테고리 (사용자별 관리, 색상 배지로 표시)
+
+- 카드와 카테고리 목록은 **사용자마다 따로** 관리한다. 상단 "카드·카테고리" 버튼: 추가(이름+색), 이름·색 바꾸기, 순서(↑↓, 순서 = 입력 칸 번호), 삭제.
+  - 이름을 바꾸면 그 사용자가 이미 입력한 내역(일시불·할부·고정지출)의 이름도 같이 바뀐다.
+  - 내역에서 쓰는 중인 항목은 지울 수 없다 (화면은 삭제 버튼 비활성, API는 409).
+  - 카드 줄의 "일~" 칸 = 그 카드의 이용기간 시작일(1~28, 비우면 기본값). 카테고리에는 없다.
+  - "계좌이체"는 카드 이름으로 쓸 수 없다 (고정지출 결제수단에 항상 있음). 이름은 20자까지, 목록은 1~50개.
+  - 가져오기 파일에 목록에 없는 이름이 있으면 회색(`#bdbdbd`)으로 목록 끝에 추가한다.
+  - 목록 검사 규칙은 `shared/src/constants/labels.ts` 한 곳에 두고 화면과 API가 같이 쓴다.
+- 아래 표는 새 사용자가 처음 받는 **기본 목록**이다.
+
+### 기본 카드
 
 | 카드 | 색상 |
 |---|---|
@@ -67,7 +82,7 @@
 | 삼성 | `#a4c2f4` |
 | 현대백화점 | `#93c47d` |
 
-## 카테고리 (색상 배지로 표시)
+### 기본 카테고리
 
 | 카테고리 | 색상 |
 |---|---|
@@ -85,9 +100,9 @@
 | 경조사비 | `#b4a7d6` |
 | 키즈 활동 | `#ff00ff` |
 
-- 카드와 카테고리는 화면 어디서든 위 색상의 **배지**로 표시한다.
+- 카드와 카테고리는 화면 어디서든 그 사용자가 정한 색상의 **배지**로 표시한다. 목록에 없는 이름은 회색.
 - 배지 글자색은 배경과 대비가 더 큰 쪽(검정/흰색)을 자동으로 고른다 (`src/components/Badge.tsx`).
-- 색상 값은 `src/constants/cards.ts`, `src/constants/categories.ts`에만 정의하고 다른 곳에서는 가져다 쓴다.
+- 기본 목록은 `shared/src/constants/cards.ts`, `categories.ts`에만 정의한다. 화면에서는 고정 상수 대신 사용자 목록(`labels`)을 넘겨받아 쓴다.
 
 ## 실행 (저장소 루트에서)
 
@@ -108,8 +123,8 @@ shared를 고친 뒤 api에서 쓰려면 `npm run build -w @household-ledger/sha
 
 - 인증: 모든 경로에 전역 가드(`src/auth/auth.guard.ts`). 열어 둘 곳만 `@Public()` (`/health`).
   - ②단계 임시: `AUTH_MODE=dev`면 `x-dev-user: 이메일` 헤더로 사용자 구분. 운영(NODE_ENV=production)에서는 켜지지 않는다. ③단계에서 JWT로 교체.
-- 경로: `GET /health`, `GET /me`, `PATCH /me/settings`, `GET·POST /transactions`, `PATCH·DELETE /transactions/:id`, 같은 형태로 `/installments`, `/fixed-expenses`, `POST /import`(화면 가져오기와 같은 JSON, 중복 건너뜀)
-- 입력값 검사: class-validator. 카드·카테고리·결제수단은 shared 상수에 있는 값만 허용, 모르는 칸이 오면 400.
+- 경로: `GET /health`, `GET /me`(기간 설정·카드/카테고리 목록 포함), `PATCH /me/settings`, `PUT /me/labels`(목록 통째로 저장 + renames로 이름 바꾸기), `GET·POST /transactions`, `PATCH·DELETE /transactions/:id`, 같은 형태로 `/installments`, `/fixed-expenses`, `POST /import`(화면 가져오기와 같은 JSON, 중복 건너뜀)
+- 입력값 검사: class-validator. 카드·카테고리·결제수단은 **그 사용자 목록**에 있는 이름만 허용(`LabelsService.assertKnown`), 모르는 칸이 오면 400.
 - 구조: `src/<기능>/` 마다 controller(사용자 id는 `@CurrentUser()`로만), service(첫 인자 userId), dto. DB 응답은 shared 타입 모양(날짜는 YYYY-MM-DD)으로 바꿔서 돌려준다.
 - 시드(`src/seed.ts`): 데모 계정(`DEMO_EMAIL`, 기본 demo@example.com)에 shared 샘플 데이터만 넣는다.
 - 테스트: `src/**/*.spec.ts`(단위), `test/*.e2e-spec.ts`(실제 DB). e2e는 DB 이름에 test가 없으면 실행을 거부한다.
@@ -121,11 +136,11 @@ household-ledger/
 ├─ web/                React 화면
 │  └─ src/
 │     ├─ components/   폼(EntryForm·InstallmentForm·FixedExpenseForm, 공통 formKit), 목록, Summary, Tabs,
-│     │                ProfileBar, PeriodSettingsForm, DataTools, Badge, OptionPicker
+│     │                ProfileBar, PeriodSettingsForm, LabelManager(카드·카테고리 관리), DataTools, Badge, OptionPicker
 │     ├─ hooks/        useProfiles(사용자·기간 설정), useLedger(일시불·할부·고정지출)
 │     └─ storage/      LedgerStore 인터페이스(types), localStorage 구현(localStore, 키 household-ledger:v3:*), index의 store
 ├─ shared/src/         web·api 공용
-│  ├─ constants/       카드·카테고리·결제수단 색상 (색상은 여기에만 정의)
+│  ├─ constants/       기본 카드·카테고리 목록, 목록 검사 규칙(labels.ts), 결제수단
 │  ├─ domain/          period(기간), installments(회차·잔액), fixedExpenses(기간별 고정지출), monthTotals(합계)
 │  ├─ data/sampleData  샘플 데이터 (가짜만)
 │  ├─ ledgerFile.ts    JSON 가져오기/내보내기 형식·검사·중복 판단
@@ -133,7 +148,7 @@ household-ledger/
 │  └─ index.ts         모두 여기서 export → `import { ... } from '@household-ledger/shared'`
 ├─ api/                NestJS + Prisma
 │  ├─ prisma/          schema.prisma, migrations/
-│  ├─ src/             auth/ me/ transactions/ installments/ fixed-expenses/ import/ health/ prisma/ common/, seed.ts
+│  ├─ src/             auth/ me/ labels/ transactions/ installments/ fixed-expenses/ import/ health/ prisma/ common/, seed.ts
 │  └─ test/            e2e
 └─ private/            실데이터 JSON (git 제외)
 ```

@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'react';
 import {
-  CARDS,
-  CATEGORIES,
   formatAmount,
   formatWon,
   yesterday,
   type CardName,
   type CategoryName,
+  type LabelOption,
   type NewTransaction,
   type Transaction,
 } from '@household-ledger/shared';
@@ -22,6 +21,9 @@ import {
 import { OptionPicker } from './OptionPicker';
 
 interface Props {
+  /** 사용자의 카드·카테고리 목록 (순서 = 번호) */
+  cards: LabelOption[];
+  categories: LabelOption[];
   onAdd: (t: NewTransaction) => void;
   /** 수정할 내역 (목록에서 "수정"을 누르면 들어옴) */
   editing?: Transaction | null;
@@ -30,7 +32,7 @@ interface Props {
 }
 
 /** 일시불 입력·수정 */
-export function EntryForm({ onAdd, editing, onUpdate, onCancelEdit }: Props) {
+export function EntryForm({ cards, categories, onAdd, editing, onUpdate, onCancelEdit }: Props) {
   const [date, setDate] = useState(yesterday);
   const [place, setPlace] = useState('');
   const [amountText, setAmountText] = useState('');
@@ -170,7 +172,7 @@ export function EntryForm({ onAdd, editing, onUpdate, onCancelEdit }: Props) {
         <OptionPicker
           id="f-card"
           label="카드"
-          options={CARDS}
+          options={cards}
           value={card}
           onChange={setCard}
           onDone={() => categoryRef.current?.focus()}
@@ -179,7 +181,7 @@ export function EntryForm({ onAdd, editing, onUpdate, onCancelEdit }: Props) {
         <OptionPicker
           id="f-category"
           label="카테고리"
-          options={CATEGORIES}
+          options={categories}
           value={category}
           onChange={setCategory}
           onDone={() => contentRef.current?.focus()}
@@ -204,7 +206,7 @@ export function EntryForm({ onAdd, editing, onUpdate, onCancelEdit }: Props) {
           onKeyDown={enterSaves}
         />
         <button type="submit" className="save-button">
-          {editing ? '수정 저장' : '저장'}
+          {editing ? '수정' : '저장'}
         </button>
       </div>
       <p className="hint">

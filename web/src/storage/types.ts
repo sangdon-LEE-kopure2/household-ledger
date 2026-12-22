@@ -2,6 +2,8 @@ import type {
   PeriodSettings,
   FixedExpense,
   Installment,
+  LabelRenames,
+  LabelSettings,
   NewFixedExpense,
   NewInstallment,
   NewTransaction,
@@ -13,6 +15,8 @@ export interface Profile {
   name: string;
   /** 이 사용자의 기간 기준 (없으면 달력 월) */
   period?: PeriodSettings;
+  /** 이 사용자의 카드·카테고리 목록 (없으면 기본 목록) */
+  labels?: LabelSettings;
 }
 
 /**
@@ -24,6 +28,8 @@ export interface LedgerStore {
   listProfiles(): Promise<Profile[]>;
   createProfile(name: string): Promise<Profile>;
   updateProfile(profile: Profile): Promise<void>;
+  /** 카드·카테고리 이름을 바꾸면 이미 입력한 내역의 이름도 같이 바꾼다 */
+  renameLabels(profileId: string, renames: LabelRenames): Promise<void>;
 
   listTransactions(profileId: string): Promise<Transaction[]>;
   addTransactions(profileId: string, items: NewTransaction[]): Promise<Transaction[]>;

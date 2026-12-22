@@ -6,6 +6,7 @@ import { FixedExpensesModule } from './fixed-expenses/fixed-expenses.module.js';
 import { HealthController } from './health/health.controller.js';
 import { ImportModule } from './import/import.module.js';
 import { InstallmentsModule } from './installments/installments.module.js';
+import { LabelsModule } from './labels/labels.module.js';
 import { MeModule } from './me/me.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { TransactionsModule } from './transactions/transactions.module.js';
@@ -21,6 +22,7 @@ class ConfigModule {}
   imports: [
     ConfigModule,
     PrismaModule,
+    LabelsModule,
     MeModule,
     TransactionsModule,
     InstallmentsModule,

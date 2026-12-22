@@ -38,7 +38,7 @@ export interface Installment {
 
 export type NewInstallment = Omit<Installment, 'id'>;
 
-/** 고정지출 결제수단: 카드 또는 계좌이체 */
+/** 고정지출 결제수단: 사용자의 카드 이름 또는 '계좌이체' */
 export type PayMethod = CardName | '계좌이체';
 
 /** 고정지출. 한 번 등록하면 매 기간 자동으로 나온다. */

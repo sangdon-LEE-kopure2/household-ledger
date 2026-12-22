@@ -1,5 +1,5 @@
-import { IsIn, IsInt, IsOptional, IsString, Matches, MaxLength, Min, MinLength } from 'class-validator';
-import { CARD_NAMES, CATEGORY_NAMES, DATE_RE } from '../common/ledger-values.js';
+import { IsInt, IsOptional, IsString, Matches, MaxLength, Min, MinLength } from 'class-validator';
+import { IsLabelName, DATE_RE } from '../common/ledger-values.js';
 
 export class CreateTransactionDto {
   @Matches(DATE_RE, { message: 'date는 YYYY-MM-DD 형식이어야 해요.' })
@@ -14,10 +14,10 @@ export class CreateTransactionDto {
   @Min(1)
   amount: number;
 
-  @IsIn(CARD_NAMES)
+  @IsLabelName()
   card: string;
 
-  @IsIn(CATEGORY_NAMES)
+  @IsLabelName()
   category: string;
 
   @IsOptional()
@@ -48,11 +48,11 @@ export class UpdateTransactionDto {
   amount?: number;
 
   @IsOptional()
-  @IsIn(CARD_NAMES)
+  @IsLabelName()
   card?: string;
 
   @IsOptional()
-  @IsIn(CATEGORY_NAMES)
+  @IsLabelName()
   category?: string;
 
   @IsOptional()

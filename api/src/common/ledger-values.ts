@@ -1,9 +1,12 @@
-import { CARDS, CATEGORIES, PAY_METHODS } from '@household-ledger/shared';
+import { applyDecorators } from '@nestjs/common';
+import { IsString, MaxLength, MinLength } from 'class-validator';
+import { LABEL_NAME_MAX } from '@household-ledger/shared';
 
-/** 입력값 검사에 쓰는 허용 값 (색상표와 같은 shared 상수에서 가져온다) */
-export const CARD_NAMES = CARDS.map((c) => c.name) as string[];
-export const CATEGORY_NAMES = CATEGORIES.map((c) => c.name) as string[];
-export const PAY_METHOD_NAMES = PAY_METHODS.map((m) => m.name) as string[];
+/**
+ * 카드·카테고리·결제수단 이름 칸. 모양만 여기서 보고,
+ * "그 사용자 목록에 있는 이름인지"는 서비스에서 LabelsService.assertKnown으로 검사한다.
+ */
+export const IsLabelName = () => applyDecorators(IsString(), MinLength(1), MaxLength(LABEL_NAME_MAX));
 
 export const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 export const PERIOD_RE = /^\d{4}-\d{2}$/;

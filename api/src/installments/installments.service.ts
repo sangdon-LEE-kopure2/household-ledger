@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import type { Installment, NewInstallment } from '@household-ledger/shared';
 import { fromDbDate, toDbDate } from '../common/ledger-values.js';
+import { LabelsService } from '../labels/labels.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { CreateInstallmentDto, UpdateInstallmentDto } from './installment.dto.js';
 
@@ -22,7 +23,10 @@ const toInstallment = ({ purchaseDate, ...r }: Row & Record<string, unknown>): I
 /** 할부. 모든 쿼리에 userId 조건 (user-scope 검사로 강제) */
 @Injectable()
 export class InstallmentsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly labels: LabelsService,
+  ) {}
 
   async list(userId: string): Promise<Installment[]> {
     const rows = await this.prisma.db.installment.findMany({
@@ -33,6 +37,7 @@ export class InstallmentsService {
   }
 
   async create(userId: string, dto: CreateInstallmentDto): Promise<Installment> {
+    await this.labels.assertKnown(userId, { card: dto.card, category: dto.category });
     const row = await this.prisma.db.installment.create({
       data: { ...dto, purchaseDate: toDbDate(dto.purchaseDate), userId },
     });
@@ -48,6 +53,7 @@ export class InstallmentsService {
   }
 
   async update(userId: string, id: string, dto: UpdateInstallmentDto): Promise<Installment> {
+    await this.labels.assertKnown(userId, { card: dto.card, category: dto.category });
     const { count } = await this.prisma.db.installment.updateMany({
       where: { id, userId },
       data: { ...dto, purchaseDate: dto.purchaseDate ? toDbDate(dto.purchaseDate) : undefined },

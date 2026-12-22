@@ -5,6 +5,7 @@
  * 기간 키는 시작하는 달의 YYYY-MM.
  */
 import { toDateString } from '../utils.js';
+import type { LabelOption } from '../constants/labels.js';
 
 export interface PeriodSettings {
   /** 기간 시작일 (1~28) */
@@ -74,4 +75,50 @@ export function paymentDate(period: string, s: PeriodSettings): string | null {
   const { y, m, d } = parse(end);
   const sameMonth = s.payDay > d;
   return toDateString(new Date(y, sameMonth ? m - 1 : m, s.payDay));
+}
+
+/**
+ * 카드마다 이용기간이 다르다 (예: 국민 18일~17일, 현대 20일~19일).
+ * 카드에 시작일이 있으면 그 날, 없으면 사용자의 기본 시작일.
+ * 같은 기간 키("2026-12")는 카드가 달라도 같은 결제 달을 뜻한다.
+ */
+export function cardPeriod(s: PeriodSettings, cards: readonly LabelOption[], card: string): PeriodSettings {
+  const startDay = cards.find((c) => c.name === card)?.startDay;
+  return startDay ? { ...s, startDay } : s;
+}
+
+export interface PeriodSpan {
+  /** 가장 이른 시작일 ~ 가장 늦은 끝날 (화면 표시용) */
+  start: string;
+  end: string;
+  /** 시작일이 기본값과 다른 카드가 있으면, 시작일별 카드와 기간 */
+  groups: { startDay: number; cards: string[]; start: string; end: string }[];
+}
+
+/** 이 기간에 카드들의 이용기간을 모두 덮는 범위와 시작일별 묶음 */
+export function periodSpan(period: string, s: PeriodSettings, cards: readonly LabelOption[]): PeriodSpan {
+  const byDay = new Map<number, string[]>();
+  for (const c of cards) {
+    const d = c.startDay ?? s.startDay;
+    byDay.set(d, [...(byDay.get(d) ?? []), c.name]);
+  }
+  if (byDay.size === 0) byDay.set(s.startDay, []);
+  const groups = [...byDay.entries()]
+    .sort((a, b) => a[0] - b[0])
+    .map(([startDay, names]) => ({ startDay, cards: names, ...periodRange(period, { ...s, startDay }) }));
+  return {
+    start: groups[0].start,
+    end: groups[groups.length - 1].end,
+    groups: groups.length > 1 ? groups : [],
+  };
+}
+
+/** 이 기간에 들어가는 일시불 (각 내역은 그 카드의 이용기간으로 판단) */
+export function transactionsInPeriod<T extends { date: string; card: string }>(
+  list: T[],
+  period: string,
+  s: PeriodSettings,
+  cards: readonly LabelOption[],
+): T[] {
+  return list.filter((t) => periodOf(t.date, cardPeriod(s, cards, t.card)) === period);
 }

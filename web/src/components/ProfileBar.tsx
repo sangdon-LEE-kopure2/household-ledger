@@ -7,10 +7,11 @@ interface Props {
   onSelect: (id: string) => void;
   onCreate: (name: string) => void;
   onOpenSettings: () => void;
+  onOpenLabels: () => void;
 }
 
 /** 사용자(프로필) 고르기. 로그인 없이 이 브라우저 안에서 데이터를 나눈다. */
-export function ProfileBar({ profiles, current, onSelect, onCreate, onOpenSettings }: Props) {
+export function ProfileBar({ profiles, current, onSelect, onCreate, onOpenSettings, onOpenLabels }: Props) {
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState('');
 
@@ -56,6 +57,9 @@ export function ProfileBar({ profiles, current, onSelect, onCreate, onOpenSettin
       )}
       <button type="button" onClick={onOpenSettings}>
         기간 설정
+      </button>
+      <button type="button" onClick={onOpenLabels}>
+        카드·카테고리
       </button>
     </div>
   );

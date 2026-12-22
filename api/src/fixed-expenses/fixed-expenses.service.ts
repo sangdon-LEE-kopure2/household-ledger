@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import type { FixedExpense, NewFixedExpense } from '@household-ledger/shared';
 import { PERIOD_RE } from '../common/ledger-values.js';
+import { LabelsService } from '../labels/labels.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { CreateFixedExpenseDto, UpdateFixedExpenseDto } from './fixed-expense.dto.js';
 
@@ -45,7 +46,10 @@ function checkAmounts(amounts: Record<string, unknown> | undefined) {
 /** 고정지출. 모든 쿼리에 userId 조건 (user-scope 검사로 강제) */
 @Injectable()
 export class FixedExpensesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly labels: LabelsService,
+  ) {}
 
   async list(userId: string): Promise<FixedExpense[]> {
     const rows = await this.prisma.db.fixedExpense.findMany({
@@ -56,6 +60,7 @@ export class FixedExpensesService {
   }
 
   async create(userId: string, dto: CreateFixedExpenseDto): Promise<FixedExpense> {
+    await this.labels.assertKnown(userId, { method: dto.method });
     const row = await this.prisma.db.fixedExpense.create({ data: { ...dto, userId } });
     return toFixed(row);
   }
@@ -75,6 +80,7 @@ export class FixedExpensesService {
   }
 
   async update(userId: string, id: string, dto: UpdateFixedExpenseDto): Promise<FixedExpense> {
+    await this.labels.assertKnown(userId, { method: dto.method });
     checkAmounts(dto.amountByPeriod);
     const { count } = await this.prisma.db.fixedExpense.updateMany({ where: { id, userId }, data: dto });
     if (count === 0) throw new NotFoundException('고정지출을 찾을 수 없어요.');

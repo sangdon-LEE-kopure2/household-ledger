@@ -118,7 +118,7 @@ export function EditBanner({ label, onCancel }: { label: string; onCancel: () =>
       <span>
         <strong>수정 중</strong> · {label}
       </span>
-      <span className="muted">Enter/Ctrl+Enter: 수정 저장 · Esc: 취소</span>
+      <span className="muted">Enter/Ctrl+Enter: 수정 · Esc: 취소</span>
       <button type="button" onClick={onCancel}>
         취소
       </button>

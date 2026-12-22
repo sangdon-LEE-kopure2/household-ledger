@@ -6,7 +6,7 @@ export function setupApp(app: INestApplication): void {
   const config = app.get<AppConfig>(APP_CONFIG);
   app.enableCors({
     origin: config.corsOrigins,
-    methods: ['GET', 'POST', 'PATCH', 'DELETE'],
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
     allowedHeaders: ['Content-Type', 'Authorization', ...(config.authMode === 'dev' ? ['x-dev-user'] : [])],
   });
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));

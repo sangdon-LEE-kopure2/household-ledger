@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'react';
 import {
-  CARDS,
-  CATEGORIES,
   formatAmount,
   formatWon,
   yesterday,
   type CardName,
   type CategoryName,
+  type LabelOption,
   type Installment,
   type NewInstallment,
 } from '@household-ledger/shared';
@@ -22,6 +21,9 @@ import {
 import { OptionPicker } from './OptionPicker';
 
 interface Props {
+  /** 사용자의 카드·카테고리 목록 (순서 = 번호) */
+  cards: LabelOption[];
+  categories: LabelOption[];
   onAdd: (t: NewInstallment) => void;
   editing?: Installment | null;
   onUpdate?: (t: Installment) => void;
@@ -29,7 +31,7 @@ interface Props {
 }
 
 /** 할부 입력: 월 결제액과 개월 수를 넣으면 회차·잔액은 자동 계산 */
-export function InstallmentForm({ onAdd, editing, onUpdate, onCancelEdit }: Props) {
+export function InstallmentForm({ cards, categories, onAdd, editing, onUpdate, onCancelEdit }: Props) {
   const [purchaseDate, setPurchaseDate] = useState(yesterday);
   const [place, setPlace] = useState('');
   const [amountText, setAmountText] = useState('');
@@ -187,7 +189,7 @@ export function InstallmentForm({ onAdd, editing, onUpdate, onCancelEdit }: Prop
         <OptionPicker
           id="i-card"
           label="카드"
-          options={CARDS}
+          options={cards}
           value={card}
           onChange={setCard}
           onDone={() => categoryRef.current?.focus()}
@@ -196,7 +198,7 @@ export function InstallmentForm({ onAdd, editing, onUpdate, onCancelEdit }: Prop
         <OptionPicker
           id="i-category"
           label="카테고리"
-          options={CATEGORIES}
+          options={categories}
           value={category}
           onChange={setCategory}
           onDone={() => contentRef.current?.focus()}
@@ -221,7 +223,7 @@ export function InstallmentForm({ onAdd, editing, onUpdate, onCancelEdit }: Prop
           onKeyDown={enterSaves}
         />
         <button type="submit" className="save-button">
-          {editing ? '수정 저장' : '저장'}
+          {editing ? '수정' : '저장'}
         </button>
       </div>
       <p className="hint">구매일이 속한 기간이 1회차예요. 회차와 결제 후 잔액은 자동으로 계산돼요.</p>

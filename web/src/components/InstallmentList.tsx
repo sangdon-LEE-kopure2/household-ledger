@@ -1,21 +1,22 @@
 import {
-  cardColor,
-  categoryColor,
+  labelColor,
   formatAmount,
   formatDateLabelWithYear,
   type Installment,
+  type LabelSettings,
   type InstallmentInPeriod,
 } from '@household-ledger/shared';
 import { Badge } from './Badge';
 
 interface Props {
+  labels: LabelSettings;
   rows: InstallmentInPeriod[];
   onRemove: (id: string) => void;
   onEdit: (t: Installment) => void;
   editingId?: string;
 }
 
-export function InstallmentList({ rows, onRemove, onEdit, editingId }: Props) {
+export function InstallmentList({ labels, rows, onRemove, onEdit, editingId }: Props) {
   if (rows.length === 0) return <p className="empty">이 기간에 결제되는 할부가 없어요.</p>;
 
   return (
@@ -45,10 +46,10 @@ export function InstallmentList({ rows, onRemove, onEdit, editingId }: Props) {
             </td>
             <td className="num">{formatAmount(remaining)}</td>
             <td>
-              <Badge label={item.card} color={cardColor(item.card)} />
+              <Badge label={item.card} color={labelColor(labels.cards, item.card)} />
             </td>
             <td>
-              <Badge label={item.category} color={categoryColor(item.category)} />
+              <Badge label={item.category} color={labelColor(labels.categories, item.category)} />
             </td>
             <td>{item.content}</td>
             <td className="muted">{item.note}</td>

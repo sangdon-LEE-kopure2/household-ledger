@@ -1,5 +1,5 @@
-import { IsIn, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min, MinLength } from 'class-validator';
-import { CARD_NAMES, CATEGORY_NAMES, DATE_RE } from '../common/ledger-values.js';
+import { IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min, MinLength } from 'class-validator';
+import { IsLabelName, DATE_RE } from '../common/ledger-values.js';
 
 export class CreateInstallmentDto {
   @Matches(DATE_RE, { message: 'purchaseDate는 YYYY-MM-DD 형식이어야 해요.' })
@@ -19,10 +19,10 @@ export class CreateInstallmentDto {
   @Max(60)
   months: number;
 
-  @IsIn(CARD_NAMES)
+  @IsLabelName()
   card: string;
 
-  @IsIn(CATEGORY_NAMES)
+  @IsLabelName()
   category: string;
 
   @IsOptional()
@@ -59,11 +59,11 @@ export class UpdateInstallmentDto {
   months?: number;
 
   @IsOptional()
-  @IsIn(CARD_NAMES)
+  @IsLabelName()
   card?: string;
 
   @IsOptional()
-  @IsIn(CATEGORY_NAMES)
+  @IsLabelName()
   category?: string;
 
   @IsOptional()

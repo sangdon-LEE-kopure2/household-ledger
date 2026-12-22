@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { DataTools } from './components/DataTools';
 import { EntryForm } from './components/EntryForm';
 import { EntryList } from './components/EntryList';
@@ -6,6 +6,7 @@ import { FixedExpenseForm } from './components/FixedExpenseForm';
 import { FixedExpenseList } from './components/FixedExpenseList';
 import { InstallmentForm } from './components/InstallmentForm';
 import { InstallmentList } from './components/InstallmentList';
+import { LabelManager } from './components/LabelManager';
 import { PeriodSettingsForm } from './components/PeriodSettingsForm';
 import { ProfileBar } from './components/ProfileBar';
 import { Summary } from './components/Summary';
@@ -17,8 +18,16 @@ import {
   currentPeriod,
   paymentDate,
   periodOf,
-  periodRange,
+  cardPeriod,
+  periodSpan,
+  transactionsInPeriod,
   shiftPeriod,
+  TRANSFER,
+  usedLabels,
+  withMissingLabels,
+  type LabelRenames,
+  type LabelSettings,
+  type LedgerFile,
   type FixedExpense,
   type Installment,
   type Transaction,
@@ -32,10 +41,20 @@ const shortDate = (date: string) => {
 };
 
 export default function App() {
-  const { profiles, current, period: settings, select, create, updatePeriod } = useProfiles();
+  const {
+    profiles,
+    current,
+    period: settings,
+    select,
+    create,
+    updatePeriod,
+    labels,
+    updateLabels,
+  } = useProfiles();
   const ledger = useLedger(current?.id ?? null);
   const [tab, setTab] = useState<Tab>('일시불');
   const [showSettings, setShowSettings] = useState(false);
+  const [showLabels, setShowLabels] = useState(false);
   // null이면 "이번 기간"을 따라감 (사용자의 시작일이 바뀌어도 맞게)
   const [pickedPeriod, setPickedPeriod] = useState<string | null>(null);
   // 목록에서 "수정"을 누른 항목 (폼이 수정 모드가 된다)
@@ -50,13 +69,51 @@ export default function App() {
 
   const thisPeriod = currentPeriod(settings);
   const period = pickedPeriod ?? thisPeriod;
-  const range = periodRange(period, settings);
-  const payOn = paymentDate(period, settings);
+  // 카드마다 이용기간이 다를 수 있다 (예: 국민 18~17일, 현대 20~19일). 표시는 가장 이른 날~가장 늦은 날
+  const span = periodSpan(period, settings, labels.cards);
+  const lastStartDay = span.groups.at(-1)?.startDay ?? settings.startDay;
+  const payOn = paymentDate(period, { ...settings, startDay: lastStartDay });
+  const periodOfTx = (t: { date: string; card: string }) =>
+    periodOf(t.date, cardPeriod(settings, labels.cards, t.card));
 
-  const transactions = ledger.transactions.filter((t) => periodOf(t.date, settings) === period);
-  const installments = installmentsInPeriod(ledger.installments, period, settings);
-  const fixed = fixedInPeriod(ledger.fixedExpenses, period, settings);
-  const totals = monthTotals(transactions, installments, fixed);
+  const transactions = transactionsInPeriod(ledger.transactions, period, settings, labels.cards);
+  const installments = installmentsInPeriod(ledger.installments, period, settings, labels.cards);
+  const fixed = fixedInPeriod(ledger.fixedExpenses, period, settings, labels.cards);
+  const totals = monthTotals(transactions, installments, fixed, labels);
+
+  // 카드·카테고리별 사용 건수 (전체 기간). 쓰는 중인 항목은 지울 수 없게 한다
+  const usage = useMemo(() => {
+    const count = (names: string[]) => {
+      const m = new Map<string, number>();
+      for (const n of names) m.set(n, (m.get(n) ?? 0) + 1);
+      return m;
+    };
+    return {
+      cards: count([
+        ...ledger.transactions.map((t) => t.card),
+        ...ledger.installments.map((t) => t.card),
+        ...ledger.fixedExpenses.map((t) => t.method).filter((m) => m !== TRANSFER),
+      ]),
+      categories: count([
+        ...ledger.transactions.map((t) => t.category),
+        ...ledger.installments.map((t) => t.category),
+      ]),
+    };
+  }, [ledger.transactions, ledger.installments, ledger.fixedExpenses]);
+
+  const saveLabels = async (next: LabelSettings, renames: LabelRenames) => {
+    await ledger.renameLabels(renames);
+    await updateLabels(next);
+    clearEditing();
+  };
+
+  // 가져오기: 목록에 없는 카드·카테고리는 회색으로 추가한다
+  const importFile = async (file: LedgerFile) => {
+    const { labels: next, added } = withMissingLabels(labels, usedLabels(file));
+    if (added.cards.length || added.categories.length) await updateLabels(next);
+    await ledger.importFile(file);
+    return added;
+  };
   const [y, m] = period.split('-').map(Number);
 
   return (
@@ -72,11 +129,24 @@ export default function App() {
             ◀
           </button>
           <div>
-            <h2>{settings.startDay === 1 ? `${y}년 ${m}월` : `${y}년 ${m}월 기간`}</h2>
+            <h2>
+              {span.start.endsWith('-01') && span.groups.length === 0
+                ? `${y}년 ${m}월`
+                : `${y}년 ${m}월 기간`}
+            </h2>
             <p className="period-range">
-              {shortDate(range.start)} ~ {shortDate(range.end)}
+              {shortDate(span.start)} ~ {shortDate(span.end)}
               {payOn && ` · ${shortDate(payOn)} 결제`}
             </p>
+            {span.groups.length > 0 && (
+              <p className="period-groups">
+                {span.groups.map((g) => (
+                  <span key={g.startDay}>
+                    {g.cards.join('·')} {shortDate(g.start).slice(5)}~{shortDate(g.end).slice(5)}
+                  </span>
+                ))}
+              </p>
+            )}
           </div>
           <button
             type="button"
@@ -102,6 +172,7 @@ export default function App() {
             }}
             onCreate={create}
             onOpenSettings={() => setShowSettings((v) => !v)}
+            onOpenLabels={() => setShowLabels((v) => !v)}
           />
           {current && (
             <DataTools
@@ -111,7 +182,7 @@ export default function App() {
                 installments: ledger.installments,
                 fixedExpenses: ledger.fixedExpenses,
               }}
-              onImport={ledger.importFile}
+              onImport={importFile}
             />
           )}
         </div>
@@ -119,6 +190,17 @@ export default function App() {
 
       {showSettings && (
         <PeriodSettingsForm value={settings} onSave={updatePeriod} onClose={() => setShowSettings(false)} />
+      )}
+
+      {showLabels && current && (
+        <LabelManager
+          key={current.id}
+          value={labels}
+          defaultStartDay={settings.startDay}
+          usage={usage}
+          onSave={saveLabels}
+          onClose={() => setShowLabels(false)}
+        />
       )}
 
       <Summary totals={totals} />
@@ -133,18 +215,21 @@ export default function App() {
         <>
           <EntryForm
             key={current?.id}
+            cards={labels.cards}
+            categories={labels.categories}
             onAdd={(t) => {
               ledger.addTransaction(t);
-              setPickedPeriod(periodOf(t.date, settings)); // 저장한 건이 보이는 기간으로
+              setPickedPeriod(periodOfTx(t)); // 저장한 건이 보이는 기간으로
             }}
             editing={editingTx}
             onUpdate={(t) => {
               ledger.updateTransaction(t);
-              setPickedPeriod(periodOf(t.date, settings));
+              setPickedPeriod(periodOfTx(t));
             }}
             onCancelEdit={() => setEditingTx(null)}
           />
           <EntryList
+            labels={labels}
             transactions={transactions}
             onEdit={setEditingTx}
             editingId={editingTx?.id}
@@ -159,12 +244,15 @@ export default function App() {
         <>
           <InstallmentForm
             key={current?.id}
+            cards={labels.cards}
+            categories={labels.categories}
             onAdd={ledger.addInstallment}
             editing={editingInst}
             onUpdate={ledger.updateInstallment}
             onCancelEdit={() => setEditingInst(null)}
           />
           <InstallmentList
+            labels={labels}
             rows={installments}
             onEdit={setEditingInst}
             editingId={editingInst?.id}
@@ -179,6 +267,7 @@ export default function App() {
         <>
           <FixedExpenseForm
             key={current?.id}
+            cards={labels.cards}
             period={period}
             onAdd={ledger.addFixedExpense}
             editing={editingFixed}
@@ -186,6 +275,7 @@ export default function App() {
             onCancelEdit={() => setEditingFixed(null)}
           />
           <FixedExpenseList
+            cards={labels.cards}
             period={period}
             rows={fixed}
             onEdit={setEditingFixed}

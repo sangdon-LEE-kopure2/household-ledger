@@ -1,5 +1,10 @@
-import { useEffect, useState } from 'react';
-import { DEFAULT_PERIOD, type PeriodSettings } from '@household-ledger/shared';
+import { useEffect, useMemo, useState } from 'react';
+import {
+  DEFAULT_PERIOD,
+  defaultLabels,
+  type LabelSettings,
+  type PeriodSettings,
+} from '@household-ledger/shared';
 import { getLastProfileId, setLastProfileId, store, type Profile } from '../storage';
 
 export function useProfiles() {
@@ -27,12 +32,17 @@ export function useProfiles() {
 
   const current = profiles.find((p) => p.id === currentId) ?? null;
 
-  const updatePeriod = async (period: PeriodSettings) => {
+  const save = async (patch: Partial<Profile>) => {
     if (!current) return;
-    const updated = { ...current, period };
+    const updated = { ...current, ...patch };
     await store.updateProfile(updated);
     setProfiles((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
   };
+  const updatePeriod = (period: PeriodSettings) => save({ period });
+  const updateLabels = (labels: LabelSettings) => save({ labels });
+
+  const savedLabels = current?.labels;
+  const labels = useMemo(() => savedLabels ?? defaultLabels(), [savedLabels]);
 
   return {
     profiles,
@@ -41,5 +51,7 @@ export function useProfiles() {
     select,
     create,
     updatePeriod,
+    labels,
+    updateLabels,
   };
 }

@@ -88,6 +88,24 @@ export const localStore: LedgerStore = {
     );
   },
 
+  async renameLabels(pid, renames) {
+    const card = (n: string) => renames.cards?.[n] ?? n;
+    const category = (n: string) => renames.categories?.[n] ?? n;
+    // 동시에 바꾼다 (A↔B처럼 서로 바꿔도 맞게)
+    write(
+      dataKey('tx', pid),
+      (await tx.list(pid)).map((t) => ({ ...t, card: card(t.card), category: category(t.category) })),
+    );
+    write(
+      dataKey('inst', pid),
+      (await inst.list(pid)).map((t) => ({ ...t, card: card(t.card), category: category(t.category) })),
+    );
+    write(
+      dataKey('fixed', pid),
+      (await fixed.list(pid)).map((t) => ({ ...t, method: card(t.method) })),
+    );
+  },
+
   listTransactions: tx.list,
   addTransactions: tx.add,
   updateTransaction: tx.update,

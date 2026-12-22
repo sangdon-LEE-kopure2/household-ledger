@@ -1,5 +1,6 @@
 import type { FixedExpense } from '../types.js';
-import { dateInPeriod, periodDiff, periodRange, type PeriodSettings } from './period.js';
+import type { LabelOption } from '../constants/labels.js';
+import { cardPeriod, dateInPeriod, periodDiff, periodRange, type PeriodSettings } from './period.js';
 import { toDateString } from '../utils.js';
 
 export interface FixedInPeriod {
@@ -26,13 +27,21 @@ function transferDate(period: string, day: number, s: PeriodSettings): string {
   return toDateString(new Date(y, m - 1, Math.min(day, last)));
 }
 
-export function fixedInPeriod(list: FixedExpense[], period: string, s: PeriodSettings): FixedInPeriod[] {
+/** 이 기간의 고정지출. 카드는 그 카드의 이용기간 안 날짜, 계좌이체는 기본 기간이 끝나는 달 */
+export function fixedInPeriod(
+  list: FixedExpense[],
+  period: string,
+  s: PeriodSettings,
+  cards: readonly LabelOption[] = [],
+): FixedInPeriod[] {
   return list
     .filter((item) => isActive(item, period))
     .map((item) => ({
       item,
       date:
-        item.method === '계좌이체' ? transferDate(period, item.day, s) : dateInPeriod(period, item.day, s),
+        item.method === '계좌이체'
+          ? transferDate(period, item.day, s)
+          : dateInPeriod(period, item.day, cardPeriod(s, cards, item.method)),
       amount: item.amountByPeriod?.[period] ?? item.amount,
     }))
     .sort((a, b) => a.date.localeCompare(b.date));

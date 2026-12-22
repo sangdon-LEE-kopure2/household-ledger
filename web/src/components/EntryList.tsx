@@ -1,13 +1,14 @@
 import {
-  cardColor,
-  categoryColor,
+  labelColor,
   formatAmount,
   formatDateLabel,
+  type LabelSettings,
   type Transaction,
 } from '@household-ledger/shared';
 import { Badge } from './Badge';
 
 interface Props {
+  labels: LabelSettings;
   transactions: Transaction[];
   onRemove: (id: string) => void;
   onEdit: (t: Transaction) => void;
@@ -15,7 +16,7 @@ interface Props {
   editingId?: string;
 }
 
-export function EntryList({ transactions, onRemove, onEdit, editingId }: Props) {
+export function EntryList({ labels, transactions, onRemove, onEdit, editingId }: Props) {
   if (transactions.length === 0) {
     return <p className="empty">이 기간에 입력한 일시불 내역이 없어요.</p>;
   }
@@ -44,10 +45,10 @@ export function EntryList({ transactions, onRemove, onEdit, editingId }: Props) 
             <td>{t.place}</td>
             <td className="num">{formatAmount(t.amount)}</td>
             <td>
-              <Badge label={t.card} color={cardColor(t.card)} />
+              <Badge label={t.card} color={labelColor(labels.cards, t.card)} />
             </td>
             <td>
-              <Badge label={t.category} color={categoryColor(t.category)} />
+              <Badge label={t.category} color={labelColor(labels.categories, t.category)} />
             </td>
             <td>{t.content}</td>
             <td className="muted">{t.note}</td>

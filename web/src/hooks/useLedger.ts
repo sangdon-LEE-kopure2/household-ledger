@@ -4,6 +4,7 @@ import type {
   LedgerFile,
   FixedExpense,
   Installment,
+  LabelRenames,
   NewFixedExpense,
   NewInstallment,
   NewTransaction,
@@ -91,6 +92,21 @@ export function useLedger(profileId: string | null) {
     removeFixedExpense: async (id: string) => {
       await store.removeFixedExpense(pid(), id);
       setFixedExpenses((prev) => prev.filter((t) => t.id !== id));
+    },
+    renameLabels: async (renames: LabelRenames) => {
+      const cards = renames.cards ?? {};
+      const cats = renames.categories ?? {};
+      if (!Object.keys(cards).length && !Object.keys(cats).length) return;
+      await store.renameLabels(pid(), renames);
+      const card = (n: string) => cards[n] ?? n;
+      const category = (n: string) => cats[n] ?? n;
+      setTransactions((prev) =>
+        prev.map((t) => ({ ...t, card: card(t.card), category: category(t.category) })),
+      );
+      setInstallments((prev) =>
+        prev.map((t) => ({ ...t, card: card(t.card), category: category(t.category) })),
+      );
+      setFixedExpenses((prev) => prev.map((t) => ({ ...t, method: card(t.method) })));
     },
     importFile: async (data: LedgerFile) => {
       await addTransactions(data.transactions);

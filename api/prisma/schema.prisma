@@ -24,6 +24,10 @@ model User {
   payDay         Int?     @map("pay_day")
   /// 데모 계정 (샘플 데이터만)
   isDemo         Boolean  @default(false) @map("is_demo")
+  /// 사용자 카드 목록 [{ name, color }] (순서 = 입력 번호). null이면 기본 목록
+  cards          Json?
+  /// 사용자 카테고리 목록 [{ name, color }]. null이면 기본 목록
+  categories     Json?
   createdAt      DateTime @default(now()) @map("created_at")
 
   transactions  Transaction[]

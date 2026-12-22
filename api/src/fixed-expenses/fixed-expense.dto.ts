@@ -1,5 +1,4 @@
 import {
-  IsIn,
   IsInt,
   IsObject,
   IsOptional,
@@ -11,7 +10,7 @@ import {
   MinLength,
   ValidateIf,
 } from 'class-validator';
-import { PAY_METHOD_NAMES, PERIOD_RE } from '../common/ledger-values.js';
+import { IsLabelName, PERIOD_RE } from '../common/ledger-values.js';
 
 export class CreateFixedExpenseDto {
   @IsInt()
@@ -28,7 +27,7 @@ export class CreateFixedExpenseDto {
   @Min(0)
   amount: number;
 
-  @IsIn(PAY_METHOD_NAMES)
+  @IsLabelName()
   method: string;
 
   @IsOptional()
@@ -64,7 +63,7 @@ export class UpdateFixedExpenseDto {
   amount?: number;
 
   @IsOptional()
-  @IsIn(PAY_METHOD_NAMES)
+  @IsLabelName()
   method?: string;
 
   @IsOptional()

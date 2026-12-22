@@ -1,8 +1,10 @@
-import { CARDS } from './cards.js';
+import type { LabelOption } from './labels.js';
 
-/** 고정지출 결제수단: 카드 6종 + 계좌이체 */
+/** 고정지출 결제수단은 "사용자의 카드 + 계좌이체". 계좌이체는 카드 이름으로 쓸 수 없다. */
+export const TRANSFER = '계좌이체';
 export const TRANSFER_COLOR = '#e0e0e0';
 
-export const PAY_METHODS = [...CARDS, { name: '계좌이체', color: TRANSFER_COLOR }] as const;
-
-export const payMethodColor = (name: string) => PAY_METHODS.find((m) => m.name === name)?.color ?? '#ccc';
+export const payMethodOptions = (cards: readonly LabelOption[]): LabelOption[] => [
+  ...cards,
+  { name: TRANSFER, color: TRANSFER_COLOR },
+];

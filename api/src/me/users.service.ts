@@ -1,4 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import type { LabelSettings } from '@household-ledger/shared';
+import { LabelsService } from '../labels/labels.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
 export interface MeDto {
@@ -7,11 +9,16 @@ export interface MeDto {
   name: string;
   isDemo: boolean;
   period: { startDay: number; payDay?: number };
+  /** 카드·카테고리 목록 (순서 = 입력 번호) */
+  labels: LabelSettings;
 }
 
 @Injectable()
 export class UsersService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly labels: LabelsService,
+  ) {}
 
   /** ②단계 개발용: 이메일로 찾고 없으면 만든다 */
   async findOrCreateDevUser(email: string) {
@@ -31,6 +38,7 @@ export class UsersService {
       name: u.name,
       isDemo: u.isDemo,
       period: { startDay: u.periodStartDay, ...(u.payDay ? { payDay: u.payDay } : {}) },
+      labels: await this.labels.get(userId),
     };
   }
 

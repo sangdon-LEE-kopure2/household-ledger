@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import type { NewTransaction, Transaction } from '@household-ledger/shared';
 import { fromDbDate, toDbDate } from '../common/ledger-values.js';
+import { LabelsService } from '../labels/labels.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { CreateTransactionDto, UpdateTransactionDto } from './transaction.dto.js';
 
@@ -33,7 +34,10 @@ const toTransaction = (r: Row): Transaction =>
  */
 @Injectable()
 export class TransactionsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly labels: LabelsService,
+  ) {}
 
   async list(userId: string, range: { from?: string; to?: string } = {}): Promise<Transaction[]> {
     const rows = await this.prisma.db.transaction.findMany({
@@ -50,6 +54,7 @@ export class TransactionsService {
   }
 
   async create(userId: string, dto: CreateTransactionDto): Promise<Transaction> {
+    await this.labels.assertKnown(userId, { card: dto.card, category: dto.category });
     const row = await this.prisma.db.transaction.create({
       data: { ...dto, date: toDbDate(dto.date), userId },
     });
@@ -65,6 +70,7 @@ export class TransactionsService {
   }
 
   async update(userId: string, id: string, dto: UpdateTransactionDto): Promise<Transaction> {
+    await this.labels.assertKnown(userId, { card: dto.card, category: dto.category });
     const { count } = await this.prisma.db.transaction.updateMany({
       where: { id, userId },
       data: { ...dto, date: dto.date ? toDbDate(dto.date) : undefined },

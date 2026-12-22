@@ -33,7 +33,7 @@ export function PeriodSettingsForm({ value, onSave, onClose }: Props) {
       onKeyDown={(e) => e.key === 'Escape' && onClose()}
     >
       <label>
-        기간 시작일
+        기본 시작일
         <input
           autoFocus
           inputMode="numeric"
@@ -56,7 +56,10 @@ export function PeriodSettingsForm({ value, onSave, onClose }: Props) {
       <button type="button" onClick={onClose}>
         닫기
       </button>
-      <span className="muted">예: 시작일 18 → 18일~다음 달 17일이 한 기간 (1이면 달력 월)</span>
+      <span className="muted">
+        예: 18 → 18일~다음 달 17일이 한 기간 (1이면 달력 월). 카드마다 다르면 "카드·카테고리"에서 카드별
+        시작일을 넣으세요.
+      </span>
       {error && <span className="status-error">{error}</span>}
     </form>
   );

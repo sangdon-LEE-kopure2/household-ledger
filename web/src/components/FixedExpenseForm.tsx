@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent, type RefObject } from 'react';
 import {
-  PAY_METHODS,
+  payMethodOptions,
   formatAmount,
   formatWon,
   type FixedExpense,
+  type LabelOption,
   type NewFixedExpense,
   type PayMethod,
 } from '@household-ledger/shared';
@@ -19,6 +20,8 @@ import {
 import { OptionPicker } from './OptionPicker';
 
 interface Props {
+  /** 사용자의 카드 목록 (결제수단 = 카드 + 계좌이체) */
+  cards: LabelOption[];
   /** 지금 보고 있는 기간. 이 기간부터 나온다 */
   period: string;
   onAdd: (t: NewFixedExpense) => void;
@@ -29,7 +32,8 @@ interface Props {
 }
 
 /** 고정지출 등록: 한 번 등록하면 매 기간 자동으로 나온다 */
-export function FixedExpenseForm({ period, onAdd, editing, onUpdate, onCancelEdit }: Props) {
+export function FixedExpenseForm({ cards, period, onAdd, editing, onUpdate, onCancelEdit }: Props) {
+  const methodOptions = useMemo(() => payMethodOptions(cards), [cards]);
   const [dayText, setDayText] = useState('');
   const [place, setPlace] = useState('');
   const [amountText, setAmountText] = useState('');
@@ -158,7 +162,7 @@ export function FixedExpenseForm({ period, onAdd, editing, onUpdate, onCancelEdi
         <OptionPicker
           id="x-method"
           label="결제수단"
-          options={PAY_METHODS}
+          options={methodOptions}
           value={method}
           onChange={setMethod}
           onDone={() => contentRef.current?.focus()}
@@ -183,7 +187,7 @@ export function FixedExpenseForm({ period, onAdd, editing, onUpdate, onCancelEdi
           onKeyDown={enterSaves}
         />
         <button type="submit" className="save-button">
-          {editing ? '수정 저장' : '등록'}
+          {editing ? '수정' : '등록'}
         </button>
       </div>
       <p className="hint">

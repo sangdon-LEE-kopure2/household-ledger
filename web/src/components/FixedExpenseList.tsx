@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import {
-  payMethodColor,
+  labelColor,
+  payMethodOptions,
   isEarlyMonth,
   shiftPeriod,
   formatAmount,
@@ -8,10 +9,13 @@ import {
   formatWon,
   type FixedInPeriod,
   type FixedExpense,
+  type LabelOption,
 } from '@household-ledger/shared';
 import { Badge } from './Badge';
 
 interface Props {
+  /** 사용자의 카드 목록 (배지 색) */
+  cards: LabelOption[];
   period: string;
   rows: FixedInPeriod[];
   onUpdate: (item: FixedExpense) => void;
@@ -77,7 +81,8 @@ function AmountCell({
   );
 }
 
-function Rows({ rows, period, onUpdate, onRemove, onEdit, editingId }: Props) {
+function Rows({ cards, rows, period, onUpdate, onRemove, onEdit, editingId }: Props) {
+  const methods = payMethodOptions(cards);
   return (
     <>
       {rows.map((row) => {
@@ -92,7 +97,7 @@ function Rows({ rows, period, onUpdate, onRemove, onEdit, editingId }: Props) {
               <AmountCell row={row} period={period} onUpdate={onUpdate} />
             </td>
             <td>
-              <Badge label={item.method} color={payMethodColor(item.method)} />
+              <Badge label={item.method} color={labelColor(methods, item.method)} />
             </td>
             <td>{item.content}</td>
             <td className="muted">{item.note}</td>

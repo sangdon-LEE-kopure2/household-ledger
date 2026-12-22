@@ -2,6 +2,7 @@
 export * from './constants/cards.js';
 export * from './constants/categories.js';
 export * from './constants/colors.js';
+export * from './constants/labels.js';
 export * from './constants/payMethods.js';
 export * from './types.js';
 export * from './utils.js';

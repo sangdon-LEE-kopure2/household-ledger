@@ -1,5 +1,4 @@
-import { CARDS, type CardName } from './constants/cards.js';
-import { CATEGORIES, type CategoryName } from './constants/categories.js';
+import { LABEL_NAME_MAX } from './constants/labels.js';
 import type {
   FixedExpense,
   Installment,
@@ -27,9 +26,13 @@ export interface LedgerFile {
 
 type Raw = Record<string, unknown>;
 
-const isCard = (v: unknown): v is CardName => CARDS.some((c) => c.name === v);
-const isCategory = (v: unknown): v is CategoryName => CATEGORIES.some((c) => c.name === v);
-const isMethod = (v: unknown): v is PayMethod => v === '계좌이체' || isCard(v);
+// 카드·카테고리는 사용자마다 다르므로 여기서는 이름 모양만 본다.
+// 목록에 없는 이름은 가져올 때 사용자 목록에 회색으로 추가된다 (withMissingLabels).
+const isLabel = (v: unknown): v is string =>
+  typeof v === 'string' && v.trim() === v && v.length > 0 && v.length <= LABEL_NAME_MAX;
+const isCard = isLabel;
+const isCategory = isLabel;
+const isMethod = (v: unknown): v is PayMethod => isLabel(v);
 const isDate = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
 const isPeriod = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}$/.test(v);
 const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
@@ -55,8 +58,8 @@ const parseTransaction = (r: Raw): NewTransaction | string => {
   if (!isDate(r.date)) return '날짜 형식 오류';
   if (!str(r.place)) return '사용처 없음';
   if (!(amount > 0)) return '금액 오류';
-  if (!isCard(r.card)) return `모르는 카드 "${String(r.card)}"`;
-  if (!isCategory(r.category)) return `모르는 카테고리 "${String(r.category)}"`;
+  if (!isCard(r.card)) return `카드 이름 오류 "${String(r.card)}"`;
+  if (!isCategory(r.category)) return `카테고리 이름 오류 "${String(r.category)}"`;
   return {
     date: r.date,
     place: str(r.place),
@@ -75,8 +78,8 @@ const parseInstallment = (r: Raw): NewInstallment | string => {
   if (!str(r.place)) return '사용처 없음';
   if (!(monthlyAmount > 0)) return '월 결제액 오류';
   if (!Number.isInteger(months) || months < 1) return '개월 수 오류';
-  if (!isCard(r.card)) return `모르는 카드 "${String(r.card)}"`;
-  if (!isCategory(r.category)) return `모르는 카테고리 "${String(r.category)}"`;
+  if (!isCard(r.card)) return `카드 이름 오류 "${String(r.card)}"`;
+  if (!isCategory(r.category)) return `카테고리 이름 오류 "${String(r.category)}"`;
   return {
     purchaseDate: r.purchaseDate,
     place: str(r.place),
@@ -95,7 +98,7 @@ const parseFixed = (r: Raw): NewFixedExpense | string => {
   if (!Number.isInteger(day) || day < 1 || day > 31) return '결제일 오류';
   if (!str(r.place)) return '사용처 없음';
   if (!(amount >= 0)) return '금액 오류';
-  if (!isMethod(r.method)) return `모르는 결제수단 "${String(r.method)}"`;
+  if (!isMethod(r.method)) return `결제수단 이름 오류 "${String(r.method)}"`;
   if (!isPeriod(r.startPeriod)) return '시작 기간(startPeriod) 형식 오류';
   const item: NewFixedExpense = {
     day,
@@ -131,6 +134,16 @@ export function parseLedgerFile(text: string): { data: LedgerFile; errors: strin
     errors,
   };
 }
+
+/** 파일에 쓰인 카드·카테고리 이름 (고정지출 결제수단은 카드로 친다) */
+export const usedLabels = (data: LedgerFile) => ({
+  cards: [
+    ...data.transactions.map((t) => t.card),
+    ...data.installments.map((t) => t.card),
+    ...data.fixedExpenses.map((t) => t.method),
+  ],
+  categories: [...data.transactions.map((t) => t.category), ...data.installments.map((t) => t.category)],
+});
 
 /** 같은 항목인지 판단하는 키 (다시 가져와도 중복으로 안 들어가게) */
 export const txKey = (t: NewTransaction) => ['tx', t.date, t.place, t.amount, t.card, t.content].join('|');
