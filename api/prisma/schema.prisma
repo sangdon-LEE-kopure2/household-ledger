@@ -1,0 +1,101 @@
+// 가계부 DB 스키마 (Supabase PostgreSQL)
+// 사용자 데이터 테이블(Transaction, Installment, FixedExpense)은 모두 userId를 가진다.
+// 조회·수정·삭제는 반드시 userId 조건과 함께 한다 (src/prisma/prisma.service.ts에서 강제).
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id             String   @id @default(uuid()) @db.Uuid
+  email          String   @unique
+  /// ③단계(로그인)에서 채운다. argon2 해시만 저장
+  passwordHash   String?  @map("password_hash")
+  name           String
+  /// 기간 시작일 (1~28). 18이면 18일~다음 달 17일
+  periodStartDay Int      @default(1) @map("period_start_day")
+  /// 카드 결제일 (표시용)
+  payDay         Int?     @map("pay_day")
+  /// 데모 계정 (샘플 데이터만)
+  isDemo         Boolean  @default(false) @map("is_demo")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  transactions  Transaction[]
+  installments  Installment[]
+  fixedExpenses FixedExpense[]
+
+  @@map("users")
+}
+
+/// 일시불
+model Transaction {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  date      DateTime @db.Date
+  place     String
+  amount    Int
+  card      String
+  category  String
+  content   String   @default("")
+  note      String   @default("")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, date])
+  @@map("transactions")
+}
+
+/// 할부. 구매일이 속한 기간이 1회차
+model Installment {
+  id            String   @id @default(uuid()) @db.Uuid
+  userId        String   @map("user_id") @db.Uuid
+  purchaseDate  DateTime @map("purchase_date") @db.Date
+  place         String
+  monthlyAmount Int      @map("monthly_amount")
+  months        Int
+  card          String
+  category      String
+  content       String   @default("")
+  note          String   @default("")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, purchaseDate])
+  @@map("installments")
+}
+
+/// 고정지출. 한 번 등록하면 매 기간 나온다
+model FixedExpense {
+  id             String   @id @default(uuid()) @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  day            Int
+  place          String
+  amount         Int
+  /// 카드 이름 또는 "계좌이체"
+  method         String
+  content        String   @default("")
+  note           String   @default("")
+  /// 처음 나오는 기간 YYYY-MM
+  startPeriod    String   @map("start_period")
+  /// 해지 시 마지막 기간 YYYY-MM
+  endPeriod      String?  @map("end_period")
+  /// 기간별로 따로 고친 금액 { "2026-12": 150000 }
+  amountByPeriod Json     @default("{}") @map("amount_by_period")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("fixed_expenses")
+}

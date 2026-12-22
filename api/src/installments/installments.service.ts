@@ -1,0 +1,64 @@
+import { Injectable, NotFoundException } from '@nestjs/common';
+import type { Installment, NewInstallment } from '@household-ledger/shared';
+import { fromDbDate, toDbDate } from '../common/ledger-values.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+import type { CreateInstallmentDto, UpdateInstallmentDto } from './installment.dto.js';
+
+type Row = Omit<Installment, 'purchaseDate'> & { purchaseDate: Date };
+
+const toInstallment = ({ purchaseDate, ...r }: Row & Record<string, unknown>): Installment =>
+  ({
+    id: r.id,
+    purchaseDate: fromDbDate(purchaseDate),
+    place: r.place,
+    monthlyAmount: r.monthlyAmount,
+    months: r.months,
+    card: r.card,
+    category: r.category,
+    content: r.content,
+    note: r.note,
+  }) as Installment;
+
+/** 할부. 모든 쿼리에 userId 조건 (user-scope 검사로 강제) */
+@Injectable()
+export class InstallmentsService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async list(userId: string): Promise<Installment[]> {
+    const rows = await this.prisma.db.installment.findMany({
+      where: { userId },
+      orderBy: [{ purchaseDate: 'asc' }, { createdAt: 'asc' }],
+    });
+    return rows.map((r) => toInstallment(r as Row));
+  }
+
+  async create(userId: string, dto: CreateInstallmentDto): Promise<Installment> {
+    const row = await this.prisma.db.installment.create({
+      data: { ...dto, purchaseDate: toDbDate(dto.purchaseDate), userId },
+    });
+    return toInstallment(row as Row);
+  }
+
+  async createMany(userId: string, items: NewInstallment[]): Promise<number> {
+    if (!items.length) return 0;
+    const res = await this.prisma.db.installment.createMany({
+      data: items.map((t) => ({ ...t, purchaseDate: toDbDate(t.purchaseDate), userId })),
+    });
+    return res.count;
+  }
+
+  async update(userId: string, id: string, dto: UpdateInstallmentDto): Promise<Installment> {
+    const { count } = await this.prisma.db.installment.updateMany({
+      where: { id, userId },
+      data: { ...dto, purchaseDate: dto.purchaseDate ? toDbDate(dto.purchaseDate) : undefined },
+    });
+    if (count === 0) throw new NotFoundException('할부를 찾을 수 없어요.');
+    const row = await this.prisma.db.installment.findFirst({ where: { id, userId } });
+    return toInstallment(row as Row);
+  }
+
+  async remove(userId: string, id: string): Promise<void> {
+    const { count } = await this.prisma.db.installment.deleteMany({ where: { id, userId } });
+    if (count === 0) throw new NotFoundException('할부를 찾을 수 없어요.');
+  }
+}

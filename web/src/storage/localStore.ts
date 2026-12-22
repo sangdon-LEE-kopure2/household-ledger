@@ -1,0 +1,110 @@
+import {
+  makeSampleData,
+  newId,
+  type FixedExpense,
+  type Installment,
+  type Transaction,
+} from '@household-ledger/shared';
+import type { LedgerStore, Profile } from './types';
+
+const PREFIX = 'household-ledger:v3';
+const PROFILES_KEY = `${PREFIX}:profiles`;
+
+type Kind = 'tx' | 'inst' | 'fixed';
+const dataKey = (kind: Kind, profileId: string) => `${PREFIX}:${kind}:${profileId}`;
+
+function read<T>(key: string, fallback: T): T {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw === null ? fallback : (JSON.parse(raw) as T);
+  } catch {
+    return fallback;
+  }
+}
+
+function write(key: string, value: unknown): void {
+  localStorage.setItem(key, JSON.stringify(value));
+}
+
+/** id가 있는 항목 목록을 다루는 작은 헬퍼 */
+function collection<T extends { id: string }>(kind: Kind) {
+  const get = (pid: string) => read<T[]>(dataKey(kind, pid), []);
+  return {
+    async list(pid: string) {
+      return get(pid);
+    },
+    async add(pid: string, items: Omit<T, 'id'>[]) {
+      const added = items.map((t) => ({ ...t, id: newId() }) as T);
+      write(dataKey(kind, pid), [...get(pid), ...added]);
+      return added;
+    },
+    async update(pid: string, item: T) {
+      write(
+        dataKey(kind, pid),
+        get(pid).map((t) => (t.id === item.id ? item : t)),
+      );
+    },
+    async remove(pid: string, id: string) {
+      write(
+        dataKey(kind, pid),
+        get(pid).filter((t) => t.id !== id),
+      );
+    },
+  };
+}
+
+const tx = collection<Transaction>('tx');
+const inst = collection<Installment>('inst');
+const fixed = collection<FixedExpense>('fixed');
+
+/** 첫 실행이면 샘플 데이터가 든 "샘플" 프로필을 만든다. */
+async function ensureInitialized(): Promise<Profile[]> {
+  const profiles = read<Profile[] | null>(PROFILES_KEY, null);
+  if (profiles) return profiles;
+  const sample: Profile = { id: newId(), name: '샘플' };
+  write(PROFILES_KEY, [sample]);
+  const data = makeSampleData();
+  await tx.add(sample.id, data.transactions);
+  await inst.add(sample.id, data.installments);
+  await fixed.add(sample.id, data.fixedExpenses);
+  return [sample];
+}
+
+export const localStore: LedgerStore = {
+  listProfiles: ensureInitialized,
+
+  async createProfile(name) {
+    const profiles = await ensureInitialized();
+    const profile: Profile = { id: newId(), name };
+    write(PROFILES_KEY, [...profiles, profile]);
+    return profile;
+  },
+
+  async updateProfile(profile) {
+    const profiles = await ensureInitialized();
+    write(
+      PROFILES_KEY,
+      profiles.map((p) => (p.id === profile.id ? profile : p)),
+    );
+  },
+
+  listTransactions: tx.list,
+  addTransactions: tx.add,
+  updateTransaction: tx.update,
+  removeTransaction: tx.remove,
+
+  listInstallments: inst.list,
+  addInstallments: inst.add,
+  updateInstallment: inst.update,
+  removeInstallment: inst.remove,
+
+  listFixedExpenses: fixed.list,
+  addFixedExpenses: fixed.add,
+  updateFixedExpense: fixed.update,
+  removeFixedExpense: fixed.remove,
+};
+
+/** 마지막으로 고른 프로필 (이 브라우저의 화면 설정) */
+const CURRENT_KEY = `${PREFIX}:currentProfile`;
+export const getLastProfileId = (): string | null => localStorage.getItem(CURRENT_KEY);
+export const setLastProfileId = (id: string): void => localStorage.setItem(CURRENT_KEY, id);

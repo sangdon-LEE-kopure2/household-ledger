@@ -1,0 +1,94 @@
+import {
+  IsIn,
+  IsInt,
+  IsObject,
+  IsOptional,
+  IsString,
+  Matches,
+  Max,
+  MaxLength,
+  Min,
+  MinLength,
+  ValidateIf,
+} from 'class-validator';
+import { PAY_METHOD_NAMES, PERIOD_RE } from '../common/ledger-values.js';
+
+export class CreateFixedExpenseDto {
+  @IsInt()
+  @Min(1)
+  @Max(31)
+  day: number;
+
+  @IsString()
+  @MinLength(1)
+  @MaxLength(100)
+  place: string;
+
+  @IsInt()
+  @Min(0)
+  amount: number;
+
+  @IsIn(PAY_METHOD_NAMES)
+  method: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  content?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  note?: string;
+
+  @Matches(PERIOD_RE, { message: 'startPeriod는 YYYY-MM 형식이어야 해요.' })
+  startPeriod: string;
+}
+
+export class UpdateFixedExpenseDto {
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(31)
+  day?: number;
+
+  @IsOptional()
+  @IsString()
+  @MinLength(1)
+  @MaxLength(100)
+  place?: string;
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  amount?: number;
+
+  @IsOptional()
+  @IsIn(PAY_METHOD_NAMES)
+  method?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  content?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  note?: string;
+
+  @IsOptional()
+  @Matches(PERIOD_RE)
+  startPeriod?: string;
+
+  /** 해지: 마지막으로 나오는 기간. null이면 해지 취소 */
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null)
+  @Matches(PERIOD_RE)
+  endPeriod?: string | null;
+
+  /** 기간별 금액 { "2026-12": 150000 } — 통째로 바꾼다 */
+  @IsOptional()
+  @IsObject()
+  amountByPeriod?: Record<string, number>;
+}

@@ -1,0 +1,21 @@
+{
+  "name": "household-ledger",
+  "private": true,
+  "workspaces": [
+    "shared",
+    "web",
+    "api"
+  ],
+  "scripts": {
+    "postinstall": "npm run build -w @household-ledger/shared",
+    "dev": "npm run dev -w @household-ledger/web",
+    "dev:api": "npm run start:dev -w @household-ledger/api",
+    "build": "npm run build -w @household-ledger/shared && npm run build -w @household-ledger/web",
+    "build:api": "npm run build -w @household-ledger/shared && npm run build -w @household-ledger/api",
+    "test:api": "npm run test:e2e -w @household-ledger/api",
+    "preview": "npm run preview -w @household-ledger/web"
+  },
+  "devDependencies": {
+    "typescript": "^7.1.2"
+  }
+}

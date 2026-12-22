@@ -1,0 +1,156 @@
+import { CARDS, type CardName } from './constants/cards.js';
+import { CATEGORIES, type CategoryName } from './constants/categories.js';
+import type {
+  FixedExpense,
+  Installment,
+  NewFixedExpense,
+  NewInstallment,
+  NewTransaction,
+  PayMethod,
+  Transaction,
+} from './types.js';
+
+/**
+ * 가져오기/내보내기 JSON 형식:
+ * {
+ *   "transactions":  [{ "date", "place", "amount", "card", "category", "content", "note" }],
+ *   "installments":  [{ "purchaseDate", "place", "monthlyAmount", "months", "card", "category", "content", "note" }],
+ *   "fixedExpenses": [{ "day", "place", "amount", "method", "content", "note", "startPeriod", "endPeriod"?, "amountByPeriod"? }]
+ * }
+ * 배열 하나만 있으면 일시불(transactions)로 본다.
+ */
+export interface LedgerFile {
+  transactions: NewTransaction[];
+  installments: NewInstallment[];
+  fixedExpenses: NewFixedExpense[];
+}
+
+type Raw = Record<string, unknown>;
+
+const isCard = (v: unknown): v is CardName => CARDS.some((c) => c.name === v);
+const isCategory = (v: unknown): v is CategoryName => CATEGORIES.some((c) => c.name === v);
+const isMethod = (v: unknown): v is PayMethod => v === '계좌이체' || isCard(v);
+const isDate = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
+const isPeriod = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}$/.test(v);
+const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
+const num = (v: unknown) => (typeof v === 'string' ? Number(v.replace(/[,원₩\s]/g, '')) : Number(v));
+
+function parseList<T>(list: unknown, label: string, errors: string[], parse: (r: Raw) => T | string): T[] {
+  if (list === undefined) return [];
+  if (!Array.isArray(list)) {
+    errors.push(`${label}: 배열이 아니에요`);
+    return [];
+  }
+  const out: T[] = [];
+  list.forEach((raw, i) => {
+    const result = parse((raw ?? {}) as Raw);
+    if (typeof result === 'string') errors.push(`${label} ${i + 1}번째: ${result}`);
+    else out.push(result);
+  });
+  return out;
+}
+
+const parseTransaction = (r: Raw): NewTransaction | string => {
+  const amount = num(r.amount);
+  if (!isDate(r.date)) return '날짜 형식 오류';
+  if (!str(r.place)) return '사용처 없음';
+  if (!(amount > 0)) return '금액 오류';
+  if (!isCard(r.card)) return `모르는 카드 "${String(r.card)}"`;
+  if (!isCategory(r.category)) return `모르는 카테고리 "${String(r.category)}"`;
+  return {
+    date: r.date,
+    place: str(r.place),
+    amount: Math.round(amount),
+    card: r.card,
+    category: r.category,
+    content: str(r.content),
+    note: str(r.note),
+  };
+};
+
+const parseInstallment = (r: Raw): NewInstallment | string => {
+  const monthlyAmount = num(r.monthlyAmount);
+  const months = num(r.months);
+  if (!isDate(r.purchaseDate)) return '구매일 형식 오류';
+  if (!str(r.place)) return '사용처 없음';
+  if (!(monthlyAmount > 0)) return '월 결제액 오류';
+  if (!Number.isInteger(months) || months < 1) return '개월 수 오류';
+  if (!isCard(r.card)) return `모르는 카드 "${String(r.card)}"`;
+  if (!isCategory(r.category)) return `모르는 카테고리 "${String(r.category)}"`;
+  return {
+    purchaseDate: r.purchaseDate,
+    place: str(r.place),
+    monthlyAmount: Math.round(monthlyAmount),
+    months,
+    card: r.card,
+    category: r.category,
+    content: str(r.content),
+    note: str(r.note),
+  };
+};
+
+const parseFixed = (r: Raw): NewFixedExpense | string => {
+  const day = num(r.day);
+  const amount = num(r.amount);
+  if (!Number.isInteger(day) || day < 1 || day > 31) return '결제일 오류';
+  if (!str(r.place)) return '사용처 없음';
+  if (!(amount >= 0)) return '금액 오류';
+  if (!isMethod(r.method)) return `모르는 결제수단 "${String(r.method)}"`;
+  if (!isPeriod(r.startPeriod)) return '시작 기간(startPeriod) 형식 오류';
+  const item: NewFixedExpense = {
+    day,
+    place: str(r.place),
+    amount: Math.round(amount),
+    method: r.method,
+    content: str(r.content),
+    note: str(r.note),
+    startPeriod: r.startPeriod,
+  };
+  if (isPeriod(r.endPeriod)) item.endPeriod = r.endPeriod;
+  if (r.amountByPeriod && typeof r.amountByPeriod === 'object')
+    item.amountByPeriod = r.amountByPeriod as Record<string, number>;
+  return item;
+};
+
+export function parseLedgerFile(text: string): { data: LedgerFile; errors: string[] } {
+  const empty: LedgerFile = { transactions: [], installments: [], fixedExpenses: [] };
+  let json: unknown;
+  try {
+    json = JSON.parse(text);
+  } catch {
+    return { data: empty, errors: ['JSON 형식이 아니에요.'] };
+  }
+  const errors: string[] = [];
+  const obj = (Array.isArray(json) ? { transactions: json } : (json ?? {})) as Raw;
+  return {
+    data: {
+      transactions: parseList(obj.transactions, '일시불', errors, parseTransaction),
+      installments: parseList(obj.installments, '할부', errors, parseInstallment),
+      fixedExpenses: parseList(obj.fixedExpenses, '고정지출', errors, parseFixed),
+    },
+    errors,
+  };
+}
+
+/** 같은 항목인지 판단하는 키 (다시 가져와도 중복으로 안 들어가게) */
+export const txKey = (t: NewTransaction) => ['tx', t.date, t.place, t.amount, t.card, t.content].join('|');
+export const instKey = (t: NewInstallment) =>
+  ['inst', t.purchaseDate, t.place, t.monthlyAmount, t.months, t.card].join('|');
+export const fixedKey = (t: NewFixedExpense) => ['fixed', t.day, t.place, t.method, t.content].join('|');
+
+const strip = <T extends { id: string }>({ id: _id, ...rest }: T) => rest;
+
+export function toLedgerFile(data: {
+  transactions: Transaction[];
+  installments: Installment[];
+  fixedExpenses: FixedExpense[];
+}): string {
+  const file: LedgerFile = {
+    transactions: [...data.transactions].sort((a, b) => a.date.localeCompare(b.date)).map(strip),
+    installments: [...data.installments]
+      .sort((a, b) => a.purchaseDate.localeCompare(b.purchaseDate))
+      .map(strip),
+    fixedExpenses: [...data.fixedExpenses].sort((a, b) => a.day - b.day).map(strip),
+  };
+  return JSON.stringify(file, null, 2);
+}

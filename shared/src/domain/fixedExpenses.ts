@@ -1,0 +1,42 @@
+import type { FixedExpense } from '../types.js';
+import { dateInPeriod, periodDiff, periodRange, type PeriodSettings } from './period.js';
+import { toDateString } from '../utils.js';
+
+export interface FixedInPeriod {
+  item: FixedExpense;
+  /** 이 기간의 결제 날짜 */
+  date: string;
+  /** 이 기간 금액 (따로 고친 값이 있으면 그 값) */
+  amount: number;
+}
+
+export function isActive(item: FixedExpense, period: string): boolean {
+  if (periodDiff(item.startPeriod, period) < 0) return false;
+  if (item.endPeriod && periodDiff(item.endPeriod, period) > 0) return false;
+  return true;
+}
+
+/**
+ * 계좌이체는 카드 이용기간과 상관없이, 기간이 끝나는 달(=결제하는 달)의 day일에 나간다.
+ * 예: 기간 12/18~1/17이면 계좌이체는 1월 2일, 1월 25일 등. (달력 월 기준이면 같은 달)
+ */
+function transferDate(period: string, day: number, s: PeriodSettings): string {
+  const [y, m] = periodRange(period, s).end.split('-').map(Number);
+  const last = new Date(y, m, 0).getDate();
+  return toDateString(new Date(y, m - 1, Math.min(day, last)));
+}
+
+export function fixedInPeriod(list: FixedExpense[], period: string, s: PeriodSettings): FixedInPeriod[] {
+  return list
+    .filter((item) => isActive(item, period))
+    .map((item) => ({
+      item,
+      date:
+        item.method === '계좌이체' ? transferDate(period, item.day, s) : dateInPeriod(period, item.day, s),
+      amount: item.amountByPeriod?.[period] ?? item.amount,
+    }))
+    .sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/** 계좌이체를 월초(1~15일)/월말(16일~)로 나눌 때 */
+export const isEarlyMonth = (date: string) => Number(date.slice(8, 10)) <= 15;
