@@ -48,3 +48,11 @@ export function formatDateLabelWithYear(date: string): string {
   const [y, m, d] = date.split('-').map(Number);
   return `${String(y).slice(2)}.${m}.${d}`;
 }
+
+/** 기간 목록에 period가 있으면 빼고, 없으면 넣는다 (선결제 체크용) */
+export function togglePeriod(list: string[] | undefined, period: string): string[] {
+  const set = new Set(list ?? []);
+  if (set.has(period)) set.delete(period);
+  else set.add(period);
+  return [...set].sort();
+}

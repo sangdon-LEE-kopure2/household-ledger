@@ -1,6 +1,10 @@
 /** 입력 폼들이 같이 쓰는 키보드 처리와 칸 */
 import { useEffect, useState, type KeyboardEvent, type RefObject } from 'react';
 import { formatAmount } from '@household-ledger/shared';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { cn } from '@/lib/utils';
 
 export const isPlainEnter = (e: KeyboardEvent) =>
   e.key === 'Enter' && !e.ctrlKey && !e.metaKey && !e.nativeEvent.isComposing;
@@ -71,15 +75,17 @@ export function TextField({
   numeric,
 }: TextFieldProps) {
   return (
-    <div className="field">
-      <label htmlFor={id}>{label}</label>
-      <input
+    <div className="field flex min-w-0 flex-col gap-1.5">
+      <Label htmlFor={id} className="text-xs font-normal text-muted-foreground">
+        {label}
+      </Label>
+      <Input
         id={id}
         ref={inputRef}
         type={type}
         inputMode={amount || numeric ? 'numeric' : undefined}
         autoComplete="off"
-        className={amount || numeric ? 'amount-input' : undefined}
+        className={amount || numeric ? 'amount-input text-right tabular' : undefined}
         placeholder={placeholder ?? (amount ? '0' : undefined)}
         value={value}
         onChange={(e) => {
@@ -105,7 +111,13 @@ export interface FormMessage {
 
 export function StatusLine({ message }: { message: FormMessage | null }) {
   return (
-    <p className={message?.error ? 'status status-error' : 'status'} aria-live="polite">
+    <p
+      className={cn(
+        'status mt-2 min-h-5 text-sm',
+        message?.error ? 'status-error text-destructive' : 'text-success',
+      )}
+      aria-live="polite"
+    >
       {message?.text}
     </p>
   );
@@ -114,14 +126,17 @@ export function StatusLine({ message }: { message: FormMessage | null }) {
 /** 수정 중일 때 폼 위에 보이는 안내 줄 */
 export function EditBanner({ label, onCancel }: { label: string; onCancel: () => void }) {
   return (
-    <div className="edit-banner" role="status">
+    <div
+      className="edit-banner mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg bg-blue-50 px-3 py-2 text-sm text-blue-900"
+      role="status"
+    >
       <span>
         <strong>수정 중</strong> · {label}
       </span>
-      <span className="muted">Enter/Ctrl+Enter: 수정 · Esc: 취소</span>
-      <button type="button" onClick={onCancel}>
+      <span className="text-xs text-blue-900/60">Enter/Ctrl+Enter: 수정 · Esc: 취소</span>
+      <Button type="button" variant="outline" size="xs" className="ml-auto" onClick={onCancel}>
         취소
-      </button>
+      </Button>
     </div>
   );
 }

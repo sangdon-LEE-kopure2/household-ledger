@@ -19,6 +19,8 @@ import {
   type FormMessage,
 } from './formKit';
 import { OptionPicker } from './OptionPicker';
+import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
 
 interface Props {
   /** 사용자의 카드·카테고리 목록 (순서 = 번호) */
@@ -39,7 +41,6 @@ export function EntryForm({ cards, categories, onAdd, editing, onUpdate, onCance
   const [card, setCard] = useState<CardName | null>(null);
   const [category, setCategory] = useState<CategoryName | null>(null);
   const [content, setContent] = useState('');
-  const [note, setNote] = useState('');
   const [message, setMessage] = useState<FormMessage | null>(null);
 
   const dateRef = useRef<HTMLInputElement>(null);
@@ -48,7 +49,6 @@ export function EntryForm({ cards, categories, onAdd, editing, onUpdate, onCance
   const cardRef = useRef<HTMLInputElement>(null);
   const categoryRef = useRef<HTMLInputElement>(null);
   const contentRef = useRef<HTMLInputElement>(null);
-  const noteRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     placeRef.current?.focus();
@@ -63,7 +63,6 @@ export function EntryForm({ cards, categories, onAdd, editing, onUpdate, onCance
     setCard(editing.card);
     setCategory(editing.category);
     setContent(editing.content);
-    setNote(editing.note);
     setMessage(null);
     placeRef.current?.focus();
   }, [editing]);
@@ -77,7 +76,6 @@ export function EntryForm({ cards, categories, onAdd, editing, onUpdate, onCance
     setCard(null);
     setCategory(null);
     setContent('');
-    setNote('');
     placeRef.current?.focus();
   };
 
@@ -107,7 +105,6 @@ export function EntryForm({ cards, categories, onAdd, editing, onUpdate, onCance
       card,
       category,
       content: content.trim(),
-      note: note.trim(),
     };
     if (editing) {
       onUpdate?.({ ...editing, ...fields });
@@ -132,7 +129,10 @@ export function EntryForm({ cards, categories, onAdd, editing, onUpdate, onCance
 
   return (
     <form
-      className={editing ? 'entry-form entry-form-editing' : 'entry-form'}
+      className={cn(
+        'entry-form mb-4 rounded-xl border bg-card p-4 shadow-xs sm:p-5',
+        editing && 'entry-form-editing ring-2 ring-ring/40',
+      )}
       onSubmit={onSubmit}
       onKeyDown={(e) => {
         if (e.key === 'Escape' && editing) cancelEdit();
@@ -142,7 +142,7 @@ export function EntryForm({ cards, categories, onAdd, editing, onUpdate, onCance
       {editing && (
         <EditBanner label={`${editing.place} ${formatWon(editing.amount)}`} onCancel={cancelEdit} />
       )}
-      <div className="entry-row entry-row-onetime">
+      <div className="entry-row entry-row-onetime grid grid-cols-2 items-end gap-3 lg:grid-cols-[150px_1.4fr_120px_1.3fr_1.5fr_1.6fr_auto]">
         <TextField
           id="f-date"
           label="날짜"
@@ -196,22 +196,13 @@ export function EntryForm({ cards, categories, onAdd, editing, onUpdate, onCance
           inputRef={contentRef}
           onKeyDown={enterSaves}
         />
-        <TextField
-          id="f-note"
-          label="비고"
-          placeholder="선택"
-          value={note}
-          onChange={setNote}
-          inputRef={noteRef}
-          onKeyDown={enterSaves}
-        />
-        <button type="submit" className="save-button">
+        <Button type="submit" className="save-button max-lg:col-span-2">
           {editing ? '수정' : '저장'}
-        </button>
+        </Button>
       </div>
-      <p className="hint">
-        Enter: 다음 칸 · 카드/카테고리는 번호나 이름 일부 입력 후 Enter · 내용/비고에서 Enter: 저장 (비고는
-        Tab으로 이동) · 어디서나 Ctrl+Enter: 저장
+      <p className="hint mt-3 text-xs text-muted-foreground max-sm:hidden">
+        Enter: 다음 칸 · 카드/카테고리는 번호나 이름 일부 입력 후 Enter · 내용에서 Enter: 저장 · 어디서나
+        Ctrl+Enter: 저장
       </p>
       <StatusLine message={message} />
     </form>

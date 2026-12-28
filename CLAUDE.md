@@ -6,7 +6,7 @@
 
 | 영역 | 선택 | 비고 |
 |---|---|---|
-| 프론트엔드 | React + TypeScript + Vite | `web/` |
+| 프론트엔드 | React + TypeScript + Vite, **Tailwind CSS 4 + shadcn/ui + Pretendard** | `web/` |
 | 백엔드 | Node.js + **NestJS 12** (ESM, Express 단독 사용 안 함) | `api/`, 별도 API 서버로 배포 |
 | DB | **Supabase PostgreSQL** | DB 용도로만. **Supabase Auth는 쓰지 않는다** |
 | ORM | **Prisma 7** (adapter-pg) | 스키마 한 파일 + 마이그레이션 자동 생성, 타입 안전한 쿼리 |
@@ -30,14 +30,27 @@
   - api: `DATABASE_URL`(Supabase 풀러), `DIRECT_URL`(마이그레이션용 직접 연결), `JWT_SECRET`, `JWT_EXPIRES_IN`, `CORS_ORIGIN`(Vercel 주소, 쉼표로 여러 개), `PORT`
 - 진행 순서: **① 화면 개편 → ② NestJS API → ③ 로그인 → ④ 배포.** 단계마다 확인받고 넘어간다.
 
+## 화면 디자인 (2026-12-22)
+
+- 스타일은 **Tailwind CSS 4** 클래스로 컴포넌트 안에 쓴다. 전역 CSS(`web/src/styles/app.css`)에는 테마 변수(shadcn 색, 글꼴)만 둔다.
+- 기본 부품은 **shadcn/ui**(`web/src/components/ui/`: button, input, card, tabs, table, label, separator). 새 부품이 필요하면 shadcn 공식 코드를 같은 폴더에 추가한다 (`components.json` 설정, 경로 별칭 `@/`).
+- 글꼴은 **Pretendard** (npm `pretendard`, 가변 글꼴 dynamic subset).
+- 카드·카테고리 배지는 shadcn Badge가 아니라 사용자 색을 쓰는 자체 `Badge.tsx`를 쓴다.
+- 목록 표 공통 클래스는 `web/src/lib/ui.ts`. 휴대폰(640px 미만)에서는 표가 카드 모양으로 바뀐다.
+- `entry-table`, `edit-button`, `label-list` 같은 옛 클래스 이름은 화면 테스트가 찾는 표식이라 지우지 않는다.
+- 디자인 점검·다듬기는 **Impeccable** 스킬(`.claude/skills/impeccable`, 원본 github.com/pbakaus/impeccable, Apache 2.0)을 쓴다. 이 화면은 작업용 도구(Operate)라 화려함보다 정확함·일관성을 우선한다. 글자 대비는 WCAG AA(본문 4.5:1) 이상, 목록의 수정·삭제 버튼은 평소엔 회색이고 마우스를 올리면 색이 드러난다.
+
 ## 핵심 원칙
 
 - **UI 언어는 한국어.** 버튼, 라벨, 안내 문구, 오류 메시지 모두 한국어로 쓴다.
 - **키보드 중심 입력이 최우선.** 주 용도는 매일 아침 전날 카드 사용분을 빠르게 입력하는 것이다.
   - 마우스 없이 입력부터 저장까지 끝낼 수 있어야 한다 (Tab/Enter/화살표/단축키).
-  - 입력 칸 순서: 날짜 / 사용처 / 금액 / 카드 / 카테고리 / 내용 / 비고. 필수는 날짜·사용처·금액·카드·카테고리.
+  - 입력 칸 순서: 날짜 / 사용처 / 금액 / 카드 / 카테고리 / 내용. 필수는 날짜·사용처·금액·카드·카테고리. (비고 칸은 2026-12-23에 없앴다)
   - 페이지를 열면 바로 사용처 칸에 포커스. 날짜 기본값은 "어제".
-  - 필수 칸에서 Enter는 다음 칸, 내용·비고 칸에서 Enter는 저장. Ctrl+Enter는 어디서나 저장.
+  - 필수 칸에서 Enter는 다음 칸, 내용 칸에서 Enter는 저장. Ctrl+Enter는 어디서나 저장.
+- **선결제.** 일시불·할부·고정지출 목록의 줄 맨 앞 체크박스. 체크한 줄은 모든 합계(일시불·할부·고정지출, 카드 합계, 총합, 카드별·카테고리별, 고정지출 소계)에서 빠지고, 총합 아래에 "선결제 ○원 제외"가 나온다. 결제일 전에 미리 낸 돈이나 현금을 빼고 남은 금액을 보기 위한 것 (예전 시트의 `SUMIF(비고,"",금액)`).
+  - 일시불은 `prepaid`, 할부·고정지출은 `prepaidPeriods`(YYYY-MM 목록)라서 그 기간 결제분만 빠진다.
+  - 예전 데이터·파일의 비고는 버리되, 일시불 비고가 "선결제"·"현금"이면 선결제로 바꾼다 (localStorage는 읽을 때, API는 마이그레이션, 가져오기는 parseLedgerFile).
   - 카드·카테고리는 번호나 이름 일부를 입력하고 Enter로 고른다 (선택지는 그 칸에 커서가 있을 때만 표시).
   - 저장하면 날짜만 남기고 폼을 초기화하고 사용처 칸으로 돌아가 연속 입력.
   - 금액은 천 단위 콤마로 표시.
@@ -135,6 +148,8 @@ shared를 고친 뒤 api에서 쓰려면 `npm run build -w @household-ledger/sha
 household-ledger/
 ├─ web/                React 화면
 │  └─ src/
+│     ├─ components/ui/ shadcn/ui 부품 (button, input, card, tabs, table, label, separator)
+│     ├─ lib/          utils.ts(cn), ui.ts(목록 표 공통 클래스)
 │     ├─ components/   폼(EntryForm·InstallmentForm·FixedExpenseForm, 공통 formKit), 목록, Summary, Tabs,
 │     │                ProfileBar, PeriodSettingsForm, LabelManager(카드·카테고리 관리), DataTools, Badge, OptionPicker
 │     ├─ hooks/        useProfiles(사용자·기간 설정), useLedger(일시불·할부·고정지출)

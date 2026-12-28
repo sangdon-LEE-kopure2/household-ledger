@@ -18,3 +18,7 @@ api/dist
 api/src/generated
 shared/dist
 *.tsbuildinfo
+
+# Claude Code 개인 설정 (Impeccable 훅 등, 사람마다 다름)
+.claude/settings.local.json
+.impeccable/*.local.json

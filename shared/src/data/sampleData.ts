@@ -31,7 +31,6 @@ export function makeSampleData(): {
         card: '삼성',
         category: '장보기',
         content: '샘플 장보기',
-        note: '',
       },
       {
         date: daysAgoThisMonth(4),
@@ -40,7 +39,6 @@ export function makeSampleData(): {
         card: '현대',
         category: '차량유지비',
         content: '주유 (예시)',
-        note: '',
       },
       {
         date: daysAgoThisMonth(3),
@@ -49,7 +47,7 @@ export function makeSampleData(): {
         card: '국민',
         category: '식비',
         content: '점심 (예시)',
-        note: '샘플 데이터',
+        prepaid: true,
       },
       {
         date: daysAgoThisMonth(2),
@@ -58,7 +56,6 @@ export function makeSampleData(): {
         card: '국민',
         category: '간식·커피',
         content: '아메리카노 (예시)',
-        note: '',
       },
       {
         date: daysAgoThisMonth(1),
@@ -67,7 +64,6 @@ export function makeSampleData(): {
         card: 'BC',
         category: '약·병원비',
         content: '감기약 (예시)',
-        note: '',
       },
     ],
     installments: [
@@ -79,7 +75,6 @@ export function makeSampleData(): {
         card: '롯데',
         category: '집·용품',
         content: '청소기 (예시)',
-        note: '',
       },
       {
         purchaseDate: monthsAgo(0, 2),
@@ -89,7 +84,6 @@ export function makeSampleData(): {
         card: '현대',
         category: '여행',
         content: '항공권 (예시)',
-        note: '',
       },
     ],
     fixedExpenses: [
@@ -99,7 +93,6 @@ export function makeSampleData(): {
         amount: 33000,
         method: '롯데',
         content: '휴대폰비 (예시)',
-        note: '',
         startPeriod: start,
       },
       {
@@ -108,7 +101,6 @@ export function makeSampleData(): {
         amount: 120000,
         method: '삼성',
         content: '관리비 (예시)',
-        note: '',
         startPeriod: start,
       },
       {
@@ -117,7 +109,6 @@ export function makeSampleData(): {
         amount: 100000,
         method: '계좌이체',
         content: '적금 (예시)',
-        note: '',
         startPeriod: start,
       },
     ],

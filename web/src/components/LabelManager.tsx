@@ -8,6 +8,11 @@ import {
   type LabelRenames,
   type LabelSettings,
 } from '@household-ledger/shared';
+import { ArrowDown, ArrowUp, Plus } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { panel } from '@/lib/ui';
+import { cn } from '@/lib/utils';
 import { Badge } from './Badge';
 
 /** 새로 추가할 때 차례로 쓰는 색 */
@@ -71,34 +76,46 @@ function LabelList({ title, kind, rows, onChange, usage, defaultStartDay }: List
     }
   };
 
+  const colorInput =
+    'size-8 shrink-0 cursor-pointer rounded-md border border-input bg-background p-0.5 [&::-webkit-color-swatch]:rounded-sm [&::-webkit-color-swatch]:border-0 [&::-webkit-color-swatch-wrapper]:p-0';
   return (
-    <section className="label-list" aria-label={title}>
-      <h3>
-        {title} <span className="muted">{rows.length}개 · 위에서부터 입력 칸의 번호</span>
+    <section className="label-list rounded-lg border bg-card p-3" aria-label={title}>
+      <h3 className="mb-2 flex items-baseline gap-2 font-semibold">
+        {title}
+        <span className="text-xs font-normal text-muted-foreground">
+          {rows.length}개 · 위에서부터 입력 칸의 번호
+        </span>
       </h3>
-      <ol>
+      <ol className="flex flex-col">
         {rows.map((r, i) => {
           const used = r.orig ? (usage.get(r.orig) ?? 0) : 0;
           const renamed = r.orig !== undefined && r.name.trim() !== r.orig;
           return (
-            <li key={r.key}>
-              <span className="picker-num">{i + 1}</span>
+            <li
+              key={r.key}
+              className="flex flex-wrap items-center gap-1.5 border-b border-border/60 py-1.5 last:border-b-0 sm:flex-nowrap"
+            >
+              <span className="picker-num w-5 shrink-0 text-right text-xs text-muted-foreground tabular">
+                {i + 1}
+              </span>
               <input
                 type="color"
+                className={colorInput}
                 value={r.color}
                 aria-label={`${r.name} 색`}
                 onChange={(e) => update(r.key, { color: e.target.value })}
               />
-              <input
-                className="label-name"
+              <Input
+                className="label-name h-8 min-w-24 flex-1 sm:w-32 sm:flex-none"
                 value={r.name}
                 maxLength={LABEL_NAME_MAX}
                 aria-label={`${title} ${i + 1} 이름`}
                 onChange={(e) => update(r.key, { name: e.target.value })}
               />
               {defaultStartDay !== undefined && (
-                <label className="label-start">
-                  <input
+                <label className="label-start flex items-center gap-1 text-xs text-muted-foreground">
+                  <Input
+                    className="h-8 w-11 px-1.5 text-right"
                     inputMode="numeric"
                     value={r.startDay}
                     placeholder={String(defaultStartDay)}
@@ -111,59 +128,75 @@ function LabelList({ title, kind, rows, onChange, usage, defaultStartDay }: List
                   일~
                 </label>
               )}
-              <span className="label-preview">
+              <span className="label-preview hidden w-24 overflow-hidden sm:inline-block">
                 <Badge label={r.name.trim() || '이름'} color={r.color} />
               </span>
-              <span className="label-usage muted">
+              <span className="label-usage text-xs whitespace-nowrap text-muted-foreground sm:w-28">
                 {used > 0 ? `${used}건` : ''}
                 {renamed && used > 0 ? ' · 내역도 같이 바뀜' : ''}
               </span>
-              <button type="button" onClick={() => move(i, -1)} disabled={i === 0} aria-label="위로">
-                ↑
-              </button>
-              <button
-                type="button"
-                onClick={() => move(i, 1)}
-                disabled={i === rows.length - 1}
-                aria-label="아래로"
-              >
-                ↓
-              </button>
-              <button
-                type="button"
-                className="delete-button"
-                disabled={used > 0}
-                title={
-                  used > 0
-                    ? `${used}건에서 쓰는 중이라 지울 수 없어요. 이름을 바꾸면 내역도 같이 바뀌어요.`
-                    : undefined
-                }
-                onClick={() => onChange(rows.filter((x) => x.key !== r.key))}
-              >
-                삭제
-              </button>
+              <span className="ml-auto flex items-center gap-1">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  onClick={() => move(i, -1)}
+                  disabled={i === 0}
+                  aria-label="위로"
+                >
+                  <ArrowUp />
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  onClick={() => move(i, 1)}
+                  disabled={i === rows.length - 1}
+                  aria-label="아래로"
+                >
+                  <ArrowDown />
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="delete-button text-destructive hover:text-destructive"
+                  disabled={used > 0}
+                  title={
+                    used > 0
+                      ? `${used}건에서 쓰는 중이라 지울 수 없어요. 이름을 바꾸면 내역도 같이 바뀌어요.`
+                      : undefined
+                  }
+                  onClick={() => onChange(rows.filter((x) => x.key !== r.key))}
+                >
+                  삭제
+                </Button>
+              </span>
             </li>
           );
         })}
       </ol>
-      <div className="label-add">
+      <div className="label-add mt-2 flex items-center gap-1.5 border-t pt-2">
+        <span className="w-5 shrink-0" />
         <input
           type="color"
+          className={colorInput}
           value={newColor}
           aria-label="새 항목 색"
           onChange={(e) => setNewColor(e.target.value)}
         />
-        <input
-          className="label-name"
+        <Input
+          className="label-name h-8 flex-1"
           placeholder={kind === 'card' ? '새 카드 이름 입력 후 Enter' : '새 카테고리 이름 입력 후 Enter'}
           value={newName}
           maxLength={LABEL_NAME_MAX}
           onChange={(e) => setNewName(e.target.value)}
           onKeyDown={onNewKey}
         />
-        <button type="button" onClick={add}>
+        <Button type="button" variant="secondary" size="sm" onClick={add}>
+          <Plus />
           추가
-        </button>
+        </Button>
       </div>
     </section>
   );
@@ -215,7 +248,7 @@ export function LabelManager({ value, defaultStartDay, usage, onSave, onClose }:
 
   return (
     <form
-      className="label-manager"
+      className={cn(panel, 'label-manager')}
       onSubmit={(e) => {
         e.preventDefault();
         save();
@@ -228,7 +261,7 @@ export function LabelManager({ value, defaultStartDay, usage, onSave, onClose }:
         }
       }}
     >
-      <div className="label-columns">
+      <div className="label-columns grid gap-3 lg:grid-cols-2">
         <LabelList
           title="카드"
           kind="card"
@@ -245,18 +278,18 @@ export function LabelManager({ value, defaultStartDay, usage, onSave, onClose }:
           usage={usage.categories}
         />
       </div>
-      <div className="label-actions">
-        <button type="submit" className="save-button" disabled={saving}>
+      <div className="label-actions mt-3 flex flex-wrap items-center gap-2">
+        <Button type="submit" size="sm" className="save-button" disabled={saving}>
           저장
-        </button>
-        <button type="button" onClick={onClose}>
+        </Button>
+        <Button type="button" variant="outline" size="sm" onClick={onClose}>
           닫기
-        </button>
-        <span className="muted">
+        </Button>
+        <span className="text-xs text-muted-foreground">
           Ctrl+Enter: 저장 · Esc: 닫기 · 카드의 "일~" 칸은 이용기간 시작일 (비우면 기본 {defaultStartDay}일) ·
           쓰는 중인 항목은 지울 수 없어요 · "{TRANSFER}"는 고정지출에 항상 있어요
         </span>
-        {error && <span className="status-error">{error}</span>}
+        {error && <span className="status-error basis-full text-destructive">{error}</span>}
       </div>
     </form>
   );

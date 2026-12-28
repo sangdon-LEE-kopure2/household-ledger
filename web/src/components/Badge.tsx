@@ -1,3 +1,5 @@
+import { cn } from '@/lib/utils';
+
 function luminance(hex: string): number {
   const v = [1, 3, 5].map((i) => {
     const c = parseInt(hex.slice(i, i + 2), 16) / 255;
@@ -23,7 +25,10 @@ interface Props {
 export function Badge({ label, color, active }: Props) {
   return (
     <span
-      className={active ? 'badge badge-active' : 'badge'}
+      className={cn(
+        'badge inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium whitespace-nowrap ring-1 ring-black/5',
+        active && 'badge-active ring-2 ring-foreground',
+      )}
       style={{ backgroundColor: color, color: textColorFor(color) }}
     >
       {label}

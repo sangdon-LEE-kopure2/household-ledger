@@ -18,6 +18,8 @@ import {
   type FormMessage,
 } from './formKit';
 import { OptionPicker } from './OptionPicker';
+import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
 
 interface Props {
   /** 사용자의 카드 목록 (결제수단 = 카드 + 계좌이체) */
@@ -39,7 +41,6 @@ export function FixedExpenseForm({ cards, period, onAdd, editing, onUpdate, onCa
   const [amountText, setAmountText] = useState('');
   const [method, setMethod] = useState<PayMethod | null>(null);
   const [content, setContent] = useState('');
-  const [note, setNote] = useState('');
   const [message, setMessage] = useState<FormMessage | null>(null);
 
   const dayRef = useRef<HTMLInputElement>(null);
@@ -47,7 +48,6 @@ export function FixedExpenseForm({ cards, period, onAdd, editing, onUpdate, onCa
   const amountRef = useRef<HTMLInputElement>(null);
   const methodRef = useRef<HTMLInputElement>(null);
   const contentRef = useRef<HTMLInputElement>(null);
-  const noteRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     dayRef.current?.focus();
@@ -60,7 +60,6 @@ export function FixedExpenseForm({ cards, period, onAdd, editing, onUpdate, onCa
     setAmountText(formatAmount(editing.amount));
     setMethod(editing.method);
     setContent(editing.content);
-    setNote(editing.note);
     setMessage(null);
     dayRef.current?.focus();
   }, [editing]);
@@ -71,7 +70,6 @@ export function FixedExpenseForm({ cards, period, onAdd, editing, onUpdate, onCa
     setAmountText('');
     setMethod(null);
     setContent('');
-    setNote('');
     dayRef.current?.focus();
   };
 
@@ -95,7 +93,7 @@ export function FixedExpenseForm({ cards, period, onAdd, editing, onUpdate, onCa
     if (amountText === '') return fail('금액을 입력해 주세요. (매달 바뀌면 대략 금액)', amountRef);
     if (!method) return fail('결제수단을 골라 주세요.', methodRef);
 
-    const fields = { day, place: place.trim(), amount, method, content: content.trim(), note: note.trim() };
+    const fields = { day, place: place.trim(), amount, method, content: content.trim() };
     const summary = `매월 ${day}일 ${fields.place} ${formatWon(amount)}`;
     if (editing) {
       onUpdate?.({ ...editing, ...fields });
@@ -118,7 +116,10 @@ export function FixedExpenseForm({ cards, period, onAdd, editing, onUpdate, onCa
 
   return (
     <form
-      className={editing ? 'entry-form entry-form-editing' : 'entry-form'}
+      className={cn(
+        'entry-form mb-4 rounded-xl border bg-card p-4 shadow-xs sm:p-5',
+        editing && 'entry-form-editing ring-2 ring-ring/40',
+      )}
       onSubmit={onSubmit}
       onKeyDown={(e) => {
         if (e.key === 'Escape' && editing) cancelEdit();
@@ -131,7 +132,7 @@ export function FixedExpenseForm({ cards, period, onAdd, editing, onUpdate, onCa
           onCancel={cancelEdit}
         />
       )}
-      <div className="entry-row entry-row-fixed">
+      <div className="entry-row entry-row-fixed grid grid-cols-2 items-end gap-3 lg:grid-cols-[110px_1.6fr_130px_1.4fr_1.8fr_auto]">
         <TextField
           id="x-day"
           label="결제일 (매월)"
@@ -177,20 +178,11 @@ export function FixedExpenseForm({ cards, period, onAdd, editing, onUpdate, onCa
           inputRef={contentRef}
           onKeyDown={enterSaves}
         />
-        <TextField
-          id="x-note"
-          label="비고"
-          placeholder="선택"
-          value={note}
-          onChange={setNote}
-          inputRef={noteRef}
-          onKeyDown={enterSaves}
-        />
-        <button type="submit" className="save-button">
+        <Button type="submit" className="save-button max-lg:col-span-2">
           {editing ? '수정' : '등록'}
-        </button>
+        </Button>
       </div>
-      <p className="hint">
+      <p className="hint mt-3 text-xs text-muted-foreground max-sm:hidden">
         지금 보는 기간부터 매 기간 자동으로 나와요. 금액이 매달 다르면 아래 목록에서 그 달 금액을 눌러 고치면
         돼요.
       </p>

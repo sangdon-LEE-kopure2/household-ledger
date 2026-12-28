@@ -14,8 +14,8 @@ export interface Transaction {
   category: CategoryName;
   /** 내용 (무엇을 샀는지) */
   content: string;
-  /** 비고 */
-  note: string;
+  /** 선결제(결제일 전에 미리 냄, 현금 등). true면 합계에서 뺀다 */
+  prepaid?: boolean;
 }
 
 export type NewTransaction = Omit<Transaction, 'id'>;
@@ -33,7 +33,8 @@ export interface Installment {
   card: CardName;
   category: CategoryName;
   content: string;
-  note: string;
+  /** 선결제한 기간들 (YYYY-MM). 그 기간 결제분만 합계에서 뺀다 */
+  prepaidPeriods?: string[];
 }
 
 export type NewInstallment = Omit<Installment, 'id'>;
@@ -51,7 +52,8 @@ export interface FixedExpense {
   amount: number;
   method: PayMethod;
   content: string;
-  note: string;
+  /** 선결제한 기간들 (YYYY-MM). 그 기간 결제분만 합계에서 뺀다 */
+  prepaidPeriods?: string[];
   /** 처음 나오는 기간 (YYYY-MM) */
   startPeriod: string;
   /** 해지한 경우, 마지막으로 나오는 기간 (YYYY-MM) */

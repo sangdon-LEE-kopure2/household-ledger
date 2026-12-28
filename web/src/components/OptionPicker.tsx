@@ -1,4 +1,7 @@
 import { useEffect, useMemo, useState, type KeyboardEvent, type RefObject } from 'react';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { cn } from '@/lib/utils';
 import { Badge } from './Badge';
 
 interface Option {
@@ -90,9 +93,11 @@ export function OptionPicker<T extends string>({
   };
 
   return (
-    <div className="field picker">
-      <label htmlFor={id}>{label}</label>
-      <input
+    <div className="field picker relative flex min-w-0 flex-col gap-1.5">
+      <Label htmlFor={id} className="text-xs font-normal text-muted-foreground">
+        {label}
+      </Label>
+      <Input
         id={id}
         ref={inputRef}
         value={query}
@@ -114,21 +119,29 @@ export function OptionPicker<T extends string>({
       />
       {/* 선택지는 이 칸에 커서가 있을 때만 보여준다 */}
       {focused && (
-        <ul className="picker-options">
+        <ul className="picker-options absolute top-full left-0 z-20 mt-1 max-h-72 w-full min-w-48 overflow-auto rounded-lg border bg-popover p-1 shadow-lg">
           {filtered.map((o, i) => (
             <li
               key={o.name}
+              className={cn(
+                'flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5',
+                i === highlight ? 'bg-accent' : 'hover:bg-accent/60',
+              )}
               onMouseDown={(e) => {
                 e.preventDefault();
                 pick(o.name);
                 onDone();
               }}
             >
-              <span className="picker-num">{options.indexOf(o) + 1}</span>
+              <span className="picker-num w-5 text-right text-xs text-muted-foreground tabular">
+                {options.indexOf(o) + 1}
+              </span>
               <Badge label={o.name} color={o.color} active={i === highlight} />
             </li>
           ))}
-          {filtered.length === 0 && <li className="picker-empty">맞는 항목이 없어요</li>}
+          {filtered.length === 0 && (
+            <li className="picker-empty px-2 py-1.5 text-sm text-muted-foreground">맞는 항목이 없어요</li>
+          )}
         </ul>
       )}
     </div>

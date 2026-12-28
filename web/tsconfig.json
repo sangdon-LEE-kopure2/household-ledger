@@ -20,7 +20,12 @@
     ],
     "customConditions": [
       "source"
-    ]
+    ],
+    "paths": {
+      "@/*": [
+        "./src/*"
+      ]
+    }
   },
   "include": [
     "src"

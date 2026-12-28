@@ -22,8 +22,10 @@ export interface MonthTotals {
   card: number;
   /** 계좌이체 고정지출 */
   transfer: number;
-  /** 총합 = 카드 합계 + 계좌이체 */
+  /** 총합 = 카드 합계 + 계좌이체 (선결제 뺀 남은 금액) */
   total: number;
+  /** 선결제해서 위 합계들에서 뺀 금액 */
+  prepaid: number;
   count: number;
   /** 카드별: 일시불 + 할부 + 카드 고정지출 */
   byCard: NamedTotal[];
@@ -42,11 +44,19 @@ const withUnknown = (list: LabelOption[], used: string[]): LabelOption[] => [
 ];
 
 export function monthTotals(
-  transactions: Transaction[],
-  installments: InstallmentInPeriod[],
-  fixed: FixedInPeriod[],
+  allTx: Transaction[],
+  allInst: InstallmentInPeriod[],
+  allFixed: FixedInPeriod[],
   labels: LabelSettings = defaultLabels(),
 ): MonthTotals {
+  // 선결제한 줄은 모든 합계에서 뺀다 (예전 시트의 SUMIF(비고,"",금액)과 같다)
+  const prepaid =
+    sum(allTx.filter((t) => t.prepaid).map((t) => t.amount)) +
+    sum(allInst.filter((x) => x.prepaid).map((x) => x.item.monthlyAmount)) +
+    sum(allFixed.filter((f) => f.prepaid).map((f) => f.amount));
+  const transactions = allTx.filter((t) => !t.prepaid);
+  const installments = allInst.filter((x) => !x.prepaid);
+  const fixed = allFixed.filter((f) => !f.prepaid);
   const oneTime = sum(transactions.map((t) => t.amount));
   const installment = sum(installments.map((x) => x.item.monthlyAmount));
   const fixedCard = sum(fixed.filter((f) => f.item.method !== '계좌이체').map((f) => f.amount));
@@ -84,7 +94,8 @@ export function monthTotals(
     card,
     transfer,
     total: card + transfer,
-    count: transactions.length + installments.length + fixed.length,
+    prepaid,
+    count: allTx.length + allInst.length + allFixed.length,
     byCard,
     byCategory,
   };

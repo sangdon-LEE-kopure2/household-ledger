@@ -1,4 +1,6 @@
 import { useMemo, useState } from 'react';
+import { ChevronLeft, ChevronRight, Wallet } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import { DataTools } from './components/DataTools';
 import { EntryForm } from './components/EntryForm';
 import { EntryList } from './components/EntryList';
@@ -117,29 +119,63 @@ export default function App() {
   const [y, m] = period.split('-').map(Number);
 
   return (
-    <div className="app">
-      <header className="top">
-        <h1>가계부</h1>
-        <nav className="month-nav">
-          <button
+    <div className="app mx-auto max-w-6xl px-3 pt-4 pb-16 sm:px-5 sm:pt-6">
+      <header className="top mb-4 flex flex-col gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+          <h1 className="flex items-center gap-2 text-xl font-bold tracking-tight sm:text-2xl">
+            <span className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+              <Wallet className="size-4" />
+            </span>
+            가계부
+          </h1>
+          <div className="top-right flex flex-wrap items-center gap-1.5 sm:justify-end">
+            <ProfileBar
+              profiles={profiles}
+              current={current}
+              onSelect={(id) => {
+                select(id);
+                clearEditing();
+                setPickedPeriod(null);
+              }}
+              onCreate={create}
+              onOpenSettings={() => setShowSettings((v) => !v)}
+              onOpenLabels={() => setShowLabels((v) => !v)}
+            />
+            {current && (
+              <DataTools
+                profileName={current.name}
+                data={{
+                  transactions: ledger.transactions,
+                  installments: ledger.installments,
+                  fixedExpenses: ledger.fixedExpenses,
+                }}
+                onImport={importFile}
+              />
+            )}
+          </div>
+        </div>
+        <nav className="month-nav flex flex-wrap items-center gap-2">
+          <Button
             type="button"
+            variant="outline"
+            size="icon-sm"
             onClick={() => setPickedPeriod(shiftPeriod(period, -1))}
             aria-label="이전 기간"
           >
-            ◀
-          </button>
-          <div>
-            <h2>
+            <ChevronLeft />
+          </Button>
+          <div className="min-w-0">
+            <h2 className="text-lg font-semibold tracking-tight sm:text-xl">
               {span.start.endsWith('-01') && span.groups.length === 0
                 ? `${y}년 ${m}월`
                 : `${y}년 ${m}월 기간`}
             </h2>
-            <p className="period-range">
+            <p className="period-range text-xs text-muted-foreground tabular">
               {shortDate(span.start)} ~ {shortDate(span.end)}
               {payOn && ` · ${shortDate(payOn)} 결제`}
             </p>
             {span.groups.length > 0 && (
-              <p className="period-groups">
+              <p className="period-groups flex flex-wrap gap-x-3 text-[11px] text-muted-foreground">
                 {span.groups.map((g) => (
                   <span key={g.startDay}>
                     {g.cards.join('·')} {shortDate(g.start).slice(5)}~{shortDate(g.end).slice(5)}
@@ -148,44 +184,21 @@ export default function App() {
               </p>
             )}
           </div>
-          <button
+          <Button
             type="button"
+            variant="outline"
+            size="icon-sm"
             onClick={() => setPickedPeriod(shiftPeriod(period, 1))}
             aria-label="다음 기간"
           >
-            ▶
-          </button>
+            <ChevronRight />
+          </Button>
           {period !== thisPeriod && (
-            <button type="button" onClick={() => setPickedPeriod(null)}>
+            <Button type="button" variant="secondary" size="sm" onClick={() => setPickedPeriod(null)}>
               이번 기간
-            </button>
+            </Button>
           )}
         </nav>
-        <div className="top-right">
-          <ProfileBar
-            profiles={profiles}
-            current={current}
-            onSelect={(id) => {
-              select(id);
-              clearEditing();
-              setPickedPeriod(null);
-            }}
-            onCreate={create}
-            onOpenSettings={() => setShowSettings((v) => !v)}
-            onOpenLabels={() => setShowLabels((v) => !v)}
-          />
-          {current && (
-            <DataTools
-              profileName={current.name}
-              data={{
-                transactions: ledger.transactions,
-                installments: ledger.installments,
-                fixedExpenses: ledger.fixedExpenses,
-              }}
-              onImport={importFile}
-            />
-          )}
-        </div>
       </header>
 
       {showSettings && (
@@ -232,6 +245,7 @@ export default function App() {
             labels={labels}
             transactions={transactions}
             onEdit={setEditingTx}
+            onUpdate={ledger.updateTransaction}
             editingId={editingTx?.id}
             onRemove={(id) => {
               if (editingTx?.id === id) setEditingTx(null);
@@ -254,7 +268,9 @@ export default function App() {
           <InstallmentList
             labels={labels}
             rows={installments}
+            period={period}
             onEdit={setEditingInst}
+            onUpdate={ledger.updateInstallment}
             editingId={editingInst?.id}
             onRemove={(id) => {
               if (editingInst?.id === id) setEditingInst(null);

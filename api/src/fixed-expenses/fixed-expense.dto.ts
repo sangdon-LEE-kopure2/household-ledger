@@ -1,4 +1,6 @@
 import {
+  ArrayMaxSize,
+  IsArray,
   IsInt,
   IsObject,
   IsOptional,
@@ -36,9 +38,10 @@ export class CreateFixedExpenseDto {
   content?: string;
 
   @IsOptional()
-  @IsString()
-  @MaxLength(200)
-  note?: string;
+  @IsArray()
+  @ArrayMaxSize(600)
+  @Matches(PERIOD_RE, { each: true, message: 'prepaidPeriods는 YYYY-MM 목록이어야 해요.' })
+  prepaidPeriods?: string[];
 
   @Matches(PERIOD_RE, { message: 'startPeriod는 YYYY-MM 형식이어야 해요.' })
   startPeriod: string;
@@ -72,9 +75,10 @@ export class UpdateFixedExpenseDto {
   content?: string;
 
   @IsOptional()
-  @IsString()
-  @MaxLength(200)
-  note?: string;
+  @IsArray()
+  @ArrayMaxSize(600)
+  @Matches(PERIOD_RE, { each: true, message: 'prepaidPeriods는 YYYY-MM 목록이어야 해요.' })
+  prepaidPeriods?: string[];
 
   @IsOptional()
   @Matches(PERIOD_RE)

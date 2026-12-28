@@ -47,7 +47,8 @@ model Transaction {
   card      String
   category  String
   content   String   @default("")
-  note      String   @default("")
+  /// 선결제(미리 냄, 현금 등): 합계에서 뺀다
+  prepaid   Boolean  @default(false)
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
@@ -68,7 +69,8 @@ model Installment {
   card          String
   category      String
   content       String   @default("")
-  note          String   @default("")
+  /// 선결제한 기간들 YYYY-MM (그 기간 결제분만 합계에서 뺀다)
+  prepaidPeriods String[] @default([]) @map("prepaid_periods")
   createdAt     DateTime @default(now()) @map("created_at")
   updatedAt     DateTime @updatedAt @map("updated_at")
 
@@ -88,7 +90,8 @@ model FixedExpense {
   /// 카드 이름 또는 "계좌이체"
   method         String
   content        String   @default("")
-  note           String   @default("")
+  /// 선결제한 기간들 YYYY-MM (그 기간 결제분만 합계에서 뺀다)
+  prepaidPeriods String[] @default([]) @map("prepaid_periods")
   /// 처음 나오는 기간 YYYY-MM
   startPeriod    String   @map("start_period")
   /// 해지 시 마지막 기간 YYYY-MM

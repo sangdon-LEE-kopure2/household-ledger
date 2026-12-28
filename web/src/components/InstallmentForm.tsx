@@ -19,6 +19,8 @@ import {
   type FormMessage,
 } from './formKit';
 import { OptionPicker } from './OptionPicker';
+import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
 
 interface Props {
   /** 사용자의 카드·카테고리 목록 (순서 = 번호) */
@@ -39,7 +41,6 @@ export function InstallmentForm({ cards, categories, onAdd, editing, onUpdate, o
   const [card, setCard] = useState<CardName | null>(null);
   const [category, setCategory] = useState<CategoryName | null>(null);
   const [content, setContent] = useState('');
-  const [note, setNote] = useState('');
   const [message, setMessage] = useState<FormMessage | null>(null);
 
   const dateRef = useRef<HTMLInputElement>(null);
@@ -49,7 +50,6 @@ export function InstallmentForm({ cards, categories, onAdd, editing, onUpdate, o
   const cardRef = useRef<HTMLInputElement>(null);
   const categoryRef = useRef<HTMLInputElement>(null);
   const contentRef = useRef<HTMLInputElement>(null);
-  const noteRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     placeRef.current?.focus();
@@ -64,7 +64,6 @@ export function InstallmentForm({ cards, categories, onAdd, editing, onUpdate, o
     setCard(editing.card);
     setCategory(editing.category);
     setContent(editing.content);
-    setNote(editing.note);
     setMessage(null);
     placeRef.current?.focus();
   }, [editing]);
@@ -76,7 +75,6 @@ export function InstallmentForm({ cards, categories, onAdd, editing, onUpdate, o
     setCard(null);
     setCategory(null);
     setContent('');
-    setNote('');
     placeRef.current?.focus();
   };
 
@@ -111,7 +109,6 @@ export function InstallmentForm({ cards, categories, onAdd, editing, onUpdate, o
       card,
       category,
       content: content.trim(),
-      note: note.trim(),
     };
     const summary = `${fields.place} 월 ${formatWon(monthlyAmount)} × ${months}개월`;
     if (editing) {
@@ -136,7 +133,10 @@ export function InstallmentForm({ cards, categories, onAdd, editing, onUpdate, o
 
   return (
     <form
-      className={editing ? 'entry-form entry-form-editing' : 'entry-form'}
+      className={cn(
+        'entry-form mb-4 rounded-xl border bg-card p-4 shadow-xs sm:p-5',
+        editing && 'entry-form-editing ring-2 ring-ring/40',
+      )}
       onSubmit={onSubmit}
       onKeyDown={(e) => {
         if (e.key === 'Escape' && editing) cancelEdit();
@@ -149,7 +149,7 @@ export function InstallmentForm({ cards, categories, onAdd, editing, onUpdate, o
           onCancel={cancelEdit}
         />
       )}
-      <div className="entry-row entry-row-installment">
+      <div className="entry-row entry-row-installment grid grid-cols-2 items-end gap-3 lg:grid-cols-[150px_1.4fr_120px_64px_1.3fr_1.5fr_1.6fr_auto]">
         <TextField
           id="i-date"
           label="구매일"
@@ -213,20 +213,13 @@ export function InstallmentForm({ cards, categories, onAdd, editing, onUpdate, o
           inputRef={contentRef}
           onKeyDown={enterSaves}
         />
-        <TextField
-          id="i-note"
-          label="비고"
-          placeholder="선택"
-          value={note}
-          onChange={setNote}
-          inputRef={noteRef}
-          onKeyDown={enterSaves}
-        />
-        <button type="submit" className="save-button">
+        <Button type="submit" className="save-button max-lg:col-span-2">
           {editing ? '수정' : '저장'}
-        </button>
+        </Button>
       </div>
-      <p className="hint">구매일이 속한 기간이 1회차예요. 회차와 결제 후 잔액은 자동으로 계산돼요.</p>
+      <p className="hint mt-3 text-xs text-muted-foreground max-sm:hidden">
+        구매일이 속한 기간이 1회차예요. 회차와 결제 후 잔액은 자동으로 계산돼요.
+      </p>
       <StatusLine message={message} />
     </form>
   );

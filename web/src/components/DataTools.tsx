@@ -1,4 +1,6 @@
 import { useRef, useState } from 'react';
+import { Download, Upload } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import {
   fixedKey,
   instKey,
@@ -66,13 +68,15 @@ export function DataTools({ profileName, data, onImport }: Props) {
   const empty = !data.transactions.length && !data.installments.length && !data.fixedExpenses.length;
 
   return (
-    <div className="data-tools">
-      <button type="button" onClick={() => fileRef.current?.click()}>
+    <div className="data-tools contents text-sm">
+      <Button type="button" variant="ghost" size="sm" onClick={() => fileRef.current?.click()}>
+        <Upload />
         가져오기
-      </button>
-      <button type="button" onClick={exportFile} disabled={empty}>
+      </Button>
+      <Button type="button" variant="ghost" size="sm" onClick={exportFile} disabled={empty}>
+        <Download />
         내보내기
-      </button>
+      </Button>
       <input
         ref={fileRef}
         type="file"
@@ -84,7 +88,9 @@ export function DataTools({ profileName, data, onImport }: Props) {
           e.target.value = '';
         }}
       />
-      {message && <span className="data-message">{message}</span>}
+      {message && (
+        <span className="data-message basis-full text-right text-xs text-muted-foreground">{message}</span>
+      )}
     </div>
   );
 }

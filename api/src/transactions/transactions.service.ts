@@ -13,7 +13,7 @@ type Row = {
   card: string;
   category: string;
   content: string;
-  note: string;
+  prepaid: boolean;
 };
 
 const toTransaction = (r: Row): Transaction =>
@@ -25,7 +25,7 @@ const toTransaction = (r: Row): Transaction =>
     card: r.card,
     category: r.category,
     content: r.content,
-    note: r.note,
+    ...(r.prepaid ? { prepaid: true } : {}),
   }) as Transaction;
 
 /**

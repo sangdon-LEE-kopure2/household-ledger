@@ -10,8 +10,22 @@ import {
   type FixedInPeriod,
   type FixedExpense,
   type LabelOption,
+  togglePeriod,
 } from '@household-ledger/shared';
+import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
+import {
+  actionsCell,
+  checkCell,
+  checkHead,
+  emptyText,
+  listCard,
+  listTable,
+  numCell,
+  rowClass,
+} from '@/lib/ui';
 import { Badge } from './Badge';
+import { PrepaidCheck } from './PrepaidCheck';
 
 interface Props {
   /** 사용자의 카드 목록 (배지 색) */
@@ -48,7 +62,7 @@ function AmountCell({
     return (
       <input
         autoFocus
-        className="amount-edit"
+        className="amount-edit h-7 w-28 rounded-md border border-ring bg-background px-2 text-right tabular outline-none ring-[3px] ring-ring/30"
         inputMode="numeric"
         value={text}
         onFocus={(e) => e.target.select()}
@@ -67,7 +81,10 @@ function AmountCell({
   return (
     <button
       type="button"
-      className={overridden ? 'amount-button amount-overridden' : 'amount-button'}
+      className={cn(
+        'amount-button cursor-pointer rounded px-1 tabular underline decoration-dotted decoration-muted-foreground/60 underline-offset-4 hover:bg-muted',
+        overridden && 'amount-overridden font-semibold text-blue-700',
+      )}
       title={
         overridden ? `이 기간만 고친 금액 (기본 ${formatWon(row.item.amount)})` : '눌러서 이 기간 금액 고치기'
       }
@@ -90,37 +107,49 @@ function Rows({ cards, rows, period, onUpdate, onRemove, onEdit, editingId }: Pr
         // 이 기간에 처음 등록한 거면 완전히 삭제, 아니면 이 기간부터 해지(지난 기간 기록은 남김)
         const isNew = item.startPeriod === period;
         return (
-          <tr key={item.id} className={item.id === editingId ? 'row-editing' : undefined}>
-            <td className="nowrap">{formatDateLabel(row.date)}</td>
+          <tr key={item.id} className={rowClass(item.id === editingId, row.prepaid)}>
+            <td className={checkCell}>
+              <PrepaidCheck
+                checked={row.prepaid}
+                label={`${item.place} ${formatAmount(row.amount)}원`}
+                onChange={() =>
+                  onUpdate({ ...item, prepaidPeriods: togglePeriod(item.prepaidPeriods, period) })
+                }
+              />
+            </td>
+            <td className="whitespace-nowrap">{formatDateLabel(row.date)}</td>
             <td>{item.place}</td>
-            <td className="num">
+            <td className={numCell}>
               <AmountCell row={row} period={period} onUpdate={onUpdate} />
             </td>
             <td>
               <Badge label={item.method} color={labelColor(methods, item.method)} />
             </td>
             <td>{item.content}</td>
-            <td className="muted">{item.note}</td>
-            <td className="row-actions">
-              <button
+            <td className={actionsCell}>
+              <Button
                 type="button"
-                className="edit-button"
+                variant="ghost"
+                size="xs"
+                className="edit-button text-muted-foreground hover:text-foreground"
                 aria-label={`${item.place} 고정지출 수정`}
-                title="결제일·사용처·기본 금액·결제수단·내용·비고 수정"
+                title="결제일·사용처·기본 금액·결제수단·내용 수정"
                 onClick={() => onEdit(item)}
               >
                 수정
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
-                className="delete-button"
+                variant="ghost"
+                size="xs"
+                className="delete-button text-muted-foreground hover:border-destructive/40 hover:bg-destructive/5 hover:text-destructive"
                 title={isNew ? '삭제' : '이 기간부터 안 나오게 (지난 기간은 그대로)'}
                 onClick={() =>
                   isNew ? onRemove(item.id) : onUpdate({ ...item, endPeriod: shiftPeriod(period, -1) })
                 }
               >
                 {isNew ? '삭제' : '해지'}
-              </button>
+              </Button>
             </td>
           </tr>
         );
@@ -131,13 +160,14 @@ function Rows({ cards, rows, period, onUpdate, onRemove, onEdit, editingId }: Pr
 
 function Section({ title, rows, ...rest }: Props & { title: string }) {
   if (rows.length === 0) return null;
-  const total = rows.reduce((s, r) => s + r.amount, 0);
+  // 선결제한 줄은 소계에서도 뺀다
+  const total = rows.reduce((s, r) => s + (r.prepaid ? 0 : r.amount), 0);
   return (
     <>
-      <tr className="section-row">
-        <td colSpan={2}>{title}</td>
-        <td className="num">{formatAmount(total)}</td>
-        <td colSpan={4} />
+      <tr className="section-row bg-muted/60 text-xs font-semibold text-muted-foreground hover:bg-muted/60!">
+        <td colSpan={3}>{title}</td>
+        <td className={numCell}>{formatAmount(total)}</td>
+        <td colSpan={3} />
       </tr>
       <Rows rows={rows} {...rest} />
     </>
@@ -146,29 +176,31 @@ function Section({ title, rows, ...rest }: Props & { title: string }) {
 
 export function FixedExpenseList(props: Props) {
   const { rows } = props;
-  if (rows.length === 0) return <p className="empty">등록된 고정지출이 없어요.</p>;
+  if (rows.length === 0) return <p className={emptyText}>등록된 고정지출이 없어요.</p>;
 
   const card = rows.filter((r) => r.item.method !== '계좌이체');
   const transfer = rows.filter((r) => r.item.method === '계좌이체');
 
   return (
-    <table className="entry-table">
-      <thead>
-        <tr>
-          <th>날짜</th>
-          <th>사용처</th>
-          <th className="num">금액</th>
-          <th>결제수단</th>
-          <th>내용</th>
-          <th>비고</th>
-          <th aria-label="수정·해지" />
-        </tr>
-      </thead>
-      <tbody>
-        <Section {...props} title="카드" rows={card} />
-        <Section {...props} title="계좌이체 / 월초" rows={transfer.filter((r) => isEarlyMonth(r.date))} />
-        <Section {...props} title="계좌이체 / 월말" rows={transfer.filter((r) => !isEarlyMonth(r.date))} />
-      </tbody>
-    </table>
+    <div className={listCard}>
+      <table className={listTable}>
+        <thead>
+          <tr>
+            <th className={checkHead}>선결제</th>
+            <th>날짜</th>
+            <th>사용처</th>
+            <th className={numCell}>금액</th>
+            <th>결제수단</th>
+            <th>내용</th>
+            <th aria-label="수정·해지" />
+          </tr>
+        </thead>
+        <tbody>
+          <Section {...props} title="카드" rows={card} />
+          <Section {...props} title="계좌이체 / 월초" rows={transfer.filter((r) => isEarlyMonth(r.date))} />
+          <Section {...props} title="계좌이체 / 월말" rows={transfer.filter((r) => !isEarlyMonth(r.date))} />
+        </tbody>
+      </table>
+    </div>
   );
 }

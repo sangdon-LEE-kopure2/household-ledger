@@ -12,11 +12,12 @@ import type {
 /**
  * 가져오기/내보내기 JSON 형식:
  * {
- *   "transactions":  [{ "date", "place", "amount", "card", "category", "content", "note" }],
- *   "installments":  [{ "purchaseDate", "place", "monthlyAmount", "months", "card", "category", "content", "note" }],
- *   "fixedExpenses": [{ "day", "place", "amount", "method", "content", "note", "startPeriod", "endPeriod"?, "amountByPeriod"? }]
+ *   "transactions":  [{ "date", "place", "amount", "card", "category", "content", "prepaid"? }],
+ *   "installments":  [{ "purchaseDate", "place", "monthlyAmount", "months", "card", "category", "content", "prepaidPeriods"? }],
+ *   "fixedExpenses": [{ "day", "place", "amount", "method", "content", "startPeriod", "endPeriod"?, "amountByPeriod"?, "prepaidPeriods"? }]
  * }
  * 배열 하나만 있으면 일시불(transactions)로 본다.
+ * 예전 파일의 "note"(비고)는 버린다. 단 일시불 비고가 "선결제"·"현금"이면 선결제(prepaid)로 바꾼다.
  */
 export interface LedgerFile {
   transactions: NewTransaction[];
@@ -36,6 +37,13 @@ const isMethod = (v: unknown): v is PayMethod => isLabel(v);
 const isDate = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
 const isPeriod = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}$/.test(v);
 const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
+/** 예전 비고 중 합계에서 빼던 값 */
+export const isPrepaidNote = (v: unknown) => ['선결제', '현금'].includes(str(v));
+const periods = (v: unknown): string[] | undefined => {
+  if (!Array.isArray(v)) return undefined;
+  const list = [...new Set(v.filter(isPeriod))].sort();
+  return list.length ? list : undefined;
+};
 const num = (v: unknown) => (typeof v === 'string' ? Number(v.replace(/[,원₩\s]/g, '')) : Number(v));
 
 function parseList<T>(list: unknown, label: string, errors: string[], parse: (r: Raw) => T | string): T[] {
@@ -67,7 +75,7 @@ const parseTransaction = (r: Raw): NewTransaction | string => {
     card: r.card,
     category: r.category,
     content: str(r.content),
-    note: str(r.note),
+    ...(r.prepaid === true || isPrepaidNote(r.note) ? { prepaid: true } : {}),
   };
 };
 
@@ -88,7 +96,7 @@ const parseInstallment = (r: Raw): NewInstallment | string => {
     card: r.card,
     category: r.category,
     content: str(r.content),
-    note: str(r.note),
+    ...(periods(r.prepaidPeriods) ? { prepaidPeriods: periods(r.prepaidPeriods) } : {}),
   };
 };
 
@@ -106,9 +114,10 @@ const parseFixed = (r: Raw): NewFixedExpense | string => {
     amount: Math.round(amount),
     method: r.method,
     content: str(r.content),
-    note: str(r.note),
     startPeriod: r.startPeriod,
   };
+  const pp = periods(r.prepaidPeriods);
+  if (pp) item.prepaidPeriods = pp;
   if (isPeriod(r.endPeriod)) item.endPeriod = r.endPeriod;
   if (r.amountByPeriod && typeof r.amountByPeriod === 'object')
     item.amountByPeriod = r.amountByPeriod as Record<string, number>;

@@ -1,5 +1,16 @@
-import { IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min, MinLength } from 'class-validator';
-import { IsLabelName, DATE_RE } from '../common/ledger-values.js';
+import {
+  ArrayMaxSize,
+  IsArray,
+  IsInt,
+  IsOptional,
+  IsString,
+  Matches,
+  Max,
+  MaxLength,
+  Min,
+  MinLength,
+} from 'class-validator';
+import { IsLabelName, DATE_RE, PERIOD_RE } from '../common/ledger-values.js';
 
 export class CreateInstallmentDto {
   @Matches(DATE_RE, { message: 'purchaseDate는 YYYY-MM-DD 형식이어야 해요.' })
@@ -31,9 +42,10 @@ export class CreateInstallmentDto {
   content?: string;
 
   @IsOptional()
-  @IsString()
-  @MaxLength(200)
-  note?: string;
+  @IsArray()
+  @ArrayMaxSize(600)
+  @Matches(PERIOD_RE, { each: true, message: 'prepaidPeriods는 YYYY-MM 목록이어야 해요.' })
+  prepaidPeriods?: string[];
 }
 
 export class UpdateInstallmentDto {
@@ -72,7 +84,8 @@ export class UpdateInstallmentDto {
   content?: string;
 
   @IsOptional()
-  @IsString()
-  @MaxLength(200)
-  note?: string;
+  @IsArray()
+  @ArrayMaxSize(600)
+  @Matches(PERIOD_RE, { each: true, message: 'prepaidPeriods는 YYYY-MM 목록이어야 해요.' })
+  prepaidPeriods?: string[];
 }

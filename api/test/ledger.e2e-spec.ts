@@ -16,7 +16,6 @@ const tx = {
   card: '국민',
   category: '식비',
   content: '점심',
-  note: '',
 };
 const inst = {
   purchaseDate: '2026-11-19',
@@ -26,7 +25,6 @@ const inst = {
   card: '삼성',
   category: '쇼핑',
   content: '',
-  note: '',
 };
 const fixed = {
   day: 25,
@@ -34,7 +32,6 @@ const fixed = {
   amount: 33000,
   method: '롯데',
   content: '휴대폰비',
-  note: '',
   startPeriod: '2026-12',
 };
 
@@ -119,7 +116,7 @@ describe('가계부 API (e2e)', () => {
         card: '롯데',
         category: '쇼핑',
         content: '바뀐 내용',
-        note: '비고',
+        prepaid: true,
       };
       const res = await http.patch(`/transactions/${ids.tx}`).set(A).send(patch).expect(200);
       expect(res.body).toMatchObject(patch);
@@ -130,6 +127,38 @@ describe('가계부 API (e2e)', () => {
         .send({ amountByPeriod: { '2026-12': 150000 }, endPeriod: '2027-03' })
         .expect(200);
       expect(f.body).toMatchObject({ amountByPeriod: { '2026-12': 150000 }, endPeriod: '2027-03' });
+    });
+
+    it('선결제: 할부·고정지출은 기간별로 켜고 끈다, 비고(note)는 더 이상 받지 않는다', async () => {
+      const on = await http
+        .patch(`/installments/${ids.inst}`)
+        .set(A)
+        .send({ prepaidPeriods: ['2026-12'] })
+        .expect(200);
+      expect(on.body.prepaidPeriods).toEqual(['2026-12']);
+      const off = await http
+        .patch(`/installments/${ids.inst}`)
+        .set(A)
+        .send({ prepaidPeriods: [] })
+        .expect(200);
+      expect(off.body.prepaidPeriods).toBeUndefined();
+
+      const f = await http
+        .patch(`/fixed-expenses/${ids.fixed}`)
+        .set(A)
+        .send({ prepaidPeriods: ['2026-12', '2027-01'] })
+        .expect(200);
+      expect(f.body.prepaidPeriods).toEqual(['2026-12', '2027-01']);
+
+      await http
+        .patch(`/fixed-expenses/${ids.fixed}`)
+        .set(A)
+        .send({ prepaidPeriods: ['2026/12'] })
+        .expect(400);
+      await http.patch(`/transactions/${ids.tx}`).set(A).send({ prepaid: 'yes' }).expect(400);
+      await http.patch(`/transactions/${ids.tx}`).set(A).send({ note: '선결제' }).expect(400);
+      // B는 A의 선결제를 바꿀 수 없다
+      await http.patch(`/transactions/${ids.tx}`).set(B).send({ prepaid: false }).expect(404);
     });
 
     it('A는 삭제할 수 있다', async () => {
@@ -182,6 +211,30 @@ describe('가계부 API (e2e)', () => {
     expect(second.body.skipped).toBe(10);
     // A 데이터에는 영향 없음
     expect((await http.get('/transactions').set(A)).body).toHaveLength(1);
+  });
+
+  it('가져오기: 예전 파일의 비고 "선결제"·"현금"은 선결제로, 다른 비고는 버린다', async () => {
+    const O = { 'x-dev-user': 'oldfile@example.com' };
+    const old = { ...tx, place: '옛파일' };
+    const res = await http
+      .post('/import')
+      .set(O)
+      .send({
+        transactions: [
+          { ...old, content: '1', note: '선결제' },
+          { ...old, content: '2', note: '현금' },
+          { ...old, content: '3', note: '메모' },
+        ],
+      })
+      .expect(201);
+    expect(res.body.added.transactions).toBe(3);
+    const list = (await http.get('/transactions').set(O)).body as { content: string; prepaid?: boolean }[];
+    expect(list.map((t) => [t.content, t.prepaid ?? false])).toEqual([
+      ['1', true],
+      ['2', true],
+      ['3', false],
+    ]);
+    expect(list.every((t) => !('note' in t))).toBe(true);
   });
 
   describe('카드·카테고리 사용자별 관리', () => {

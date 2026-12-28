@@ -9,6 +9,8 @@ export interface FixedInPeriod {
   date: string;
   /** 이 기간 금액 (따로 고친 값이 있으면 그 값) */
   amount: number;
+  /** 이 기간 결제분을 선결제했는지 */
+  prepaid: boolean;
 }
 
 export function isActive(item: FixedExpense, period: string): boolean {
@@ -43,6 +45,7 @@ export function fixedInPeriod(
           ? transferDate(period, item.day, s)
           : dateInPeriod(period, item.day, cardPeriod(s, cards, item.method)),
       amount: item.amountByPeriod?.[period] ?? item.amount,
+      prepaid: item.prepaidPeriods?.includes(period) ?? false,
     }))
     .sort((a, b) => a.date.localeCompare(b.date));
 }

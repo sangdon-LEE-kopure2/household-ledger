@@ -1,4 +1,5 @@
 import {
+  isPrepaidNote,
   makeSampleData,
   newId,
   type FixedExpense,
@@ -26,9 +27,20 @@ function write(key: string, value: unknown): void {
   localStorage.setItem(key, JSON.stringify(value));
 }
 
+/**
+ * 예전 데이터의 비고(note)를 없앤다. 일시불 비고가 "선결제"·"현금"이면 선결제로 바꾼다.
+ * 읽을 때마다 정리하고, 다음에 저장할 때 정리된 모양으로 남는다.
+ */
+function dropNote<T>(kind: Kind, raw: T): T {
+  if (!raw || typeof raw !== 'object' || !('note' in raw)) return raw;
+  const { note, ...rest } = raw as T & { note?: unknown };
+  if (kind === 'tx' && isPrepaidNote(note)) return { ...rest, prepaid: true } as T;
+  return rest as T;
+}
+
 /** id가 있는 항목 목록을 다루는 작은 헬퍼 */
 function collection<T extends { id: string }>(kind: Kind) {
-  const get = (pid: string) => read<T[]>(dataKey(kind, pid), []);
+  const get = (pid: string) => read<T[]>(dataKey(kind, pid), []).map((t) => dropNote(kind, t));
   return {
     async list(pid: string) {
       return get(pid);

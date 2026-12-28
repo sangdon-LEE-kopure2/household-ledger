@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { Tabs as TabsRoot, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 export const TABS = ['일시불', '할부', '고정지출'] as const;
 export type Tab = (typeof TABS)[number];
@@ -25,20 +26,20 @@ export function Tabs({ value, onChange, counts }: Props) {
   }, [onChange]);
 
   return (
-    <div className="tabs" role="tablist">
-      {TABS.map((t, i) => (
-        <button
-          key={t}
-          type="button"
-          role="tab"
-          aria-selected={t === value}
-          className={t === value ? 'tab tab-active' : 'tab'}
-          onClick={() => onChange(t)}
-        >
-          {t} <span className="tab-count">{counts[t]}</span>
-          <span className="tab-key">Alt+{i + 1}</span>
-        </button>
-      ))}
-    </div>
+    <TabsRoot value={value} onValueChange={(v) => onChange(v as Tab)} className="tabs mb-3">
+      <TabsList className="w-full sm:w-fit sm:self-start">
+        {TABS.map((t, i) => (
+          <TabsTrigger key={t} value={t} className="tab gap-1.5 px-4">
+            {t}
+            <span className="tab-count rounded-full bg-muted-foreground/10 px-1.5 text-xs tabular text-muted-foreground">
+              {counts[t]}
+            </span>
+            <kbd className="tab-key hidden text-[11px] font-normal text-muted-foreground sm:inline">
+              Alt+{i + 1}
+            </kbd>
+          </TabsTrigger>
+        ))}
+      </TabsList>
+    </TabsRoot>
   );
 }

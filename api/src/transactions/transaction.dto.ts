@@ -1,4 +1,4 @@
-import { IsInt, IsOptional, IsString, Matches, MaxLength, Min, MinLength } from 'class-validator';
+import { IsBoolean, IsInt, IsOptional, IsString, Matches, MaxLength, Min, MinLength } from 'class-validator';
 import { IsLabelName, DATE_RE } from '../common/ledger-values.js';
 
 export class CreateTransactionDto {
@@ -26,9 +26,8 @@ export class CreateTransactionDto {
   content?: string;
 
   @IsOptional()
-  @IsString()
-  @MaxLength(200)
-  note?: string;
+  @IsBoolean()
+  prepaid?: boolean;
 }
 
 export class UpdateTransactionDto {
@@ -61,9 +60,8 @@ export class UpdateTransactionDto {
   content?: string;
 
   @IsOptional()
-  @IsString()
-  @MaxLength(200)
-  note?: string;
+  @IsBoolean()
+  prepaid?: boolean;
 }
 
 export class ListQueryDto {
