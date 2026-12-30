@@ -122,14 +122,14 @@ function LabelList({ title, kind, rows, onChange, usage, defaultStartDay }: List
                 onChange={(e) => update(r.key, { color: e.target.value })}
               />
               <Input
-                className="label-name h-8 min-w-24 flex-1 sm:w-32 sm:flex-none"
+                className="label-name h-8 min-w-24 flex-1 sm:w-28 sm:flex-none"
                 value={r.name}
                 maxLength={LABEL_NAME_MAX}
                 aria-label={`${title} ${i + 1} 이름`}
                 onChange={(e) => update(r.key, { name: e.target.value })}
               />
               {defaultStartDay !== undefined && (
-                <label className="label-start flex items-center gap-1 text-xs text-muted-foreground">
+                <label className="label-start flex items-center gap-1 text-xs whitespace-nowrap text-muted-foreground">
                   <Input
                     className="h-8 w-11 px-1.5 text-right"
                     inputMode="numeric"
@@ -144,10 +144,10 @@ function LabelList({ title, kind, rows, onChange, usage, defaultStartDay }: List
                   일~
                 </label>
               )}
-              <span className="label-preview hidden w-24 overflow-hidden sm:inline-block">
+              <span className="label-preview hidden w-28 shrink-0 overflow-hidden sm:inline-block">
                 <Badge label={r.name.trim() || '이름'} color={r.color} />
               </span>
-              <span className="label-usage text-xs whitespace-nowrap text-muted-foreground sm:w-28">
+              <span className="label-usage text-xs whitespace-nowrap text-muted-foreground sm:w-24">
                 {used > 0 ? `${used}건` : ''}
                 {renamed && used > 0 ? ' · 내역도 같이 바뀜' : ''}
               </span>
