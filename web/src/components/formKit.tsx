@@ -1,10 +1,11 @@
 /** 입력 폼들이 같이 쓰는 키보드 처리와 칸 */
-import { useEffect, useState, type KeyboardEvent, type RefObject } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
 import { formatAmount } from '@household-ledger/shared';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
+import { saveErrorText } from '../api/client';
 
 // 그냥 Enter인지 (Ctrl/⌘ 없이, 한글 조합 중도 아님).
 // 한글 입력 중 Enter는 글자 확정용이라 다음 칸 이동으로 처리하면 마지막 글자가 사라지거나 두 번 들어간다.
@@ -50,7 +51,43 @@ export function useDeferredSubmit(submit: () => void) {
   };
 }
 
+/**
+ * 서버에 저장하는 동안의 처리. 성공하면 done(칸 비우기 등), 실패하면 오류를 보여 주고 입력한 값은 그대로 둔다.
+ * 저장이 끝날 때까지 키 입력을 막는다: 다음 건을 미리 치면 저장 뒤 칸을 비울 때 같이 지워지기 때문이다.
+ * (칸을 disabled로 만들면 포커스를 잃어서 키 입력만 막는다)
+ */
+export function useSave(setMessage: (m: FormMessage) => void) {
+  const saving = useRef(false);
+  return {
+    save: async (run: () => Promise<void>, done: () => void) => {
+      if (saving.current) return;
+      saving.current = true;
+      setMessage({ text: '저장하는 중…', error: false, pending: true });
+      try {
+        await run();
+        done();
+      } catch (e) {
+        setMessage({ text: saveErrorText(e), error: true });
+      } finally {
+        saving.current = false;
+      }
+    },
+    /** form onKeyDownCapture */
+    blockWhileSaving: (e: KeyboardEvent) => {
+      if (!saving.current) return;
+      e.preventDefault();
+      e.stopPropagation();
+    },
+  };
+}
+
 // '53,200' → 53200
+/** 서버의 한도 (api/src/common/ledger-values.ts, 각 DTO) */
+export const PLACE_MAX = 100;
+export const CONTENT_MAX = 200;
+export const AMOUNT_MAX = 2_000_000_000;
+export const MONTHS_MAX = 60;
+
 export const parseAmount = (text: string) => Number(text.replace(/,/g, ''));
 
 interface TextFieldProps {
@@ -66,6 +103,8 @@ interface TextFieldProps {
   amount?: boolean;
   /** 숫자만 (개월, 결제일) */
   numeric?: boolean;
+  /** 글자 수 한도 (서버와 같은 값) */
+  maxLength?: number;
 }
 
 // 라벨 + 입력칸 한 묶음. 금액 칸은 입력하는 대로 콤마를 붙여 보여 준다
@@ -80,6 +119,7 @@ export function TextField({
   type = 'text',
   amount,
   numeric,
+  maxLength,
 }: TextFieldProps) {
   return (
     <div className="field flex min-w-0 flex-col gap-1.5">
@@ -92,6 +132,7 @@ export function TextField({
         type={type}
         inputMode={amount || numeric ? 'numeric' : undefined}
         autoComplete="off"
+        maxLength={maxLength}
         className={amount || numeric ? 'amount-input text-right tabular' : undefined}
         placeholder={placeholder ?? (amount ? '0' : undefined)}
         value={value}
@@ -114,6 +155,8 @@ export function TextField({
 export interface FormMessage {
   text: string;
   error: boolean;
+  /** 저장하는 중 */
+  pending?: boolean;
 }
 
 // 저장 결과 안내 줄 (초록: 성공, 빨강: 오류). aria-live: 화면 낭독기가 바뀐 문구를 읽어 준다
@@ -122,7 +165,11 @@ export function StatusLine({ message }: { message: FormMessage | null }) {
     <p
       className={cn(
         'status mt-2 min-h-5 text-sm',
-        message?.error ? 'status-error text-destructive' : 'text-success',
+        message?.error
+          ? 'status-error text-destructive'
+          : message?.pending
+            ? 'text-muted-foreground'
+            : 'text-success',
       )}
       aria-live="polite"
     >

@@ -59,13 +59,20 @@
   - 저장하면 날짜만 남기고 폼을 초기화하고 사용처 칸으로 돌아가 연속 입력.
   - 금액은 천 단위 콤마로 표시.
   - 저장한 내역은 모든 칸을 고칠 수 있다. 목록의 "수정"을 누르면 위 입력 폼이 수정 모드가 되고(같은 키보드 흐름), Enter/Ctrl+Enter로 저장(버튼 이름은 "수정"), Esc로 취소.
-- **실데이터는 코드와 git에 절대 넣지 않는다.** 실제 거래 내역은 사용자가 앱에서 입력하거나 JSON 가져오기로 브라우저(localStorage)에만 넣는다.
+- **실데이터는 코드와 git에 절대 넣지 않는다.** 실제 거래 내역은 사용자가 로그인한 뒤 앱에서 입력하거나 JSON 가져오기로만 넣는다.
   - 소스 코드, 테스트, 시드, 커밋, PR, 스크린샷에는 샘플 데이터만 쓴다.
   - 실데이터 JSON 파일은 `private/` 폴더나 `*.ledger.json` 이름으로만 둔다 (둘 다 .gitignore 됨).
-- **실데이터는 사용자별로 관리한다.** 지금은 로그인 없이 "사용자(프로필)"로 나눠 localStorage에 따로 저장한다.
-  - 화면 코드는 `src/storage/index.ts`의 `store`(LedgerStore 인터페이스)만 쓰고 localStorage를 직접 만지지 않는다. API로 옮길 때는 같은 인터페이스로 `apiStore`를 만들어 갈아끼운다. 로그인 후에는 "사용자(프로필)"가 로그인 계정이 된다.
-- 지금(①단계까지)은 백엔드 없이 localStorage에 저장한다. ②단계부터 NestJS API로 옮긴다.
-- 처음 실행하면 샘플 5건이 든 "샘플" 사용자로 시작한다. 샘플 사용처는 "샘플/예시/테스트"가 들어간 이름으로 한다.
+- **실데이터는 로그인 계정별로 관리한다** (2026-12-30, 화면을 API에 연결). 예전 "사용자(프로필)"는 없앴다.
+  - 화면 코드는 `web/src/storage/`의 `LedgerStore`(구현은 `apiStore`)만 쓰고 fetch나 localStorage를 직접 만지지 않는다. HTTP는 `web/src/api/client.ts` 한 곳.
+  - 폼 저장은 서버가 저장한 뒤에 칸을 비운다(실패하면 입력값이 남음). 선결제 체크·삭제·순서는 화면을 먼저 바꾸고 실패하면 되돌린다. 규칙과 테스트는 `web/src/storage/ledgerSync.ts`, `web/test/`.
+  - 수정(PATCH)은 보낸 칸만 바뀌므로, 없앤 값(선결제 해제, 해지 취소 등)은 `apiStore`가 빈 값으로 채워 보낸다.
+  - 데모 계정(`isDemo`)이면 입력·수정·삭제·설정·가져오기를 끄고 안내를 보인다. 바꾸는 버튼을 새로 만들면 `readOnly`도 같이 처리한다. 403이 오면 서버 문구를 그대로 보여 준다.
+- **로그인 토큰 보관: localStorage + `Authorization: Bearer`** (2026-12-30, 사용자 결정).
+  - 장점: 화면(Vercel)과 API(Render)의 도메인이 달라도 단순하고, 쿠키가 아니라서 CSRF 걱정이 없다.
+  - 단점: 화면에 악성 스크립트가 들어오면(XSS) 토큰을 읽어 갈 수 있고, 로그아웃해도 이미 새어 나간 토큰은 만료(기본 7일)까지 쓸 수 있다. 그래서 `dangerouslySetInnerHTML`과 외부 스크립트를 쓰지 않는다. 위험을 더 줄이려면 만료를 짧게 하거나 httpOnly 쿠키로 바꾼다.
+  - 앱을 열 때 `GET /me`로 확인한다. 401이면 토큰을 지우고 로그인 화면으로, 서버에 못 닿은 것뿐이면 토큰을 두고 "다시 시도".
+- **예전 브라우저 데이터**(`household-ledger:v3:*`)는 `web/src/storage/browserData.ts`가 읽기만 한다. 계정이 비어 있을 때 가져올지 묻고, 누르기 전에는 아무것도 보내지 않으며, 옮긴 뒤에도 원본을 지우지 않는다. 데모 계정에는 묻지 않는다. 샘플뿐인 것도 묻지 않는다.
+- 샘플 사용처는 "샘플/예시/테스트"가 들어간 이름으로 한다. 데모 비밀번호는 화면 코드나 `VITE_` 변수에 넣지 않는다 (로그인 화면에는 안내 문구만).
 - 지출은 세 종류: **일시불 / 할부 / 고정지출**. 화면은 탭으로 나누고 Alt+1/2/3으로 바꾼다.
   - 할부: 구매일·월 결제액·개월 수만 저장. 구매일이 속한 기간이 1회차이고, 회차와 결제 후 잔액은 계산한다.
   - 고정지출: 한 번 등록하면 매 기간 나온다. 결제수단은 그 사용자의 카드 또는 계좌이체. 매달 금액이 다르면 그 기간 금액만 따로 저장(amountByPeriod). 지난 기간 기록이 남도록 삭제 대신 "해지"(endPeriod).
@@ -125,10 +132,11 @@
 
 ```
 npm install          # web·shared·api 설치 (workspaces). 끝나면 shared를 자동 빌드(postinstall)
-npm run dev          # web 개발 서버 (아직 localStorage 사용, API 연결은 남은 일)
+npm run dev          # web 개발 서버 (http://localhost:5173, API 서버도 켜져 있어야 로그인됨)
 npm run build        # shared + web 빌드
 npm run build:api    # shared + api 빌드 (prisma generate 포함)
 npm run dev:api      # api 개발 서버 (api/.env 필요)
+npm test -w @household-ledger/web      # web 테스트 (저장 실패 시 되돌리기 등)
 npm run test:api     # api e2e (api/.env.test의 테스트 전용 DB 필요)
 ```
 
@@ -196,12 +204,12 @@ household-ledger/
 │     ├─ components/ui/ shadcn/ui 부품 (button, input, card, tabs, table, label, separator)
 │     ├─ lib/          utils.ts(cn), ui.ts(목록 표 공통 클래스)
 │     ├─ components/   폼(EntryForm·InstallmentForm·FixedExpenseForm, 공통 formKit), 목록, Summary, Tabs,
-│     │                ProfileBar, PeriodSettingsForm, LabelManager(카드·카테고리 관리), DataTools, Badge, OptionPicker,
-│     │                ScreenshotImport(캡처로 가져오기)
+│     │                AccountBar, PeriodSettingsForm, LabelManager(카드·카테고리 관리), DataTools, Badge, OptionPicker,
+│     │                ScreenshotImport(캡처로 가져오기), AuthScreen(로그인·회원가입), BrowserDataImport(예전 브라우저 데이터), Feedback(로딩·오류·빈 상태)
 │     ├─ lib/ocr.ts    브라우저 OCR (tesseract.js)
-│     ├─ api/          client.ts (API 서버 호출, VITE_API_URL. 지금은 보관 중인 AI 읽기용)
-│     ├─ hooks/        useProfiles(사용자·기간 설정), useLedger(일시불·할부·고정지출)
-│     └─ storage/      LedgerStore 인터페이스(types), localStorage 구현(localStore, 키 household-ledger:v3:*), index의 store
+│     ├─ api/          client.ts (API 서버 호출, VITE_API_URL), token.ts (로그인 토큰 보관)
+│     ├─ hooks/        useSession(로그인 상태), useLedger(일시불·할부·고정지출)
+│     └─ storage/      LedgerStore 인터페이스(types), API 구현(apiStore), 되돌리기(ledgerSync), 예전 브라우저 데이터 읽기(browserData)
 ├─ shared/src/         web·api 공용
 │  ├─ constants/       기본 카드·카테고리 목록, 목록 검사 규칙(labels.ts), 결제수단
 │  ├─ domain/          period(기간), installments(회차·잔액), fixedExpenses(기간별 고정지출), monthTotals(합계), screenshotRows(캡처 읽은 줄 정리)

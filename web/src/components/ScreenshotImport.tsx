@@ -17,13 +17,14 @@ import { Input } from '@/components/ui/input';
 import { OcrError, readImages } from '@/lib/ocr';
 import { listCard, listTable, numCell, panel } from '@/lib/ui';
 import { cn } from '@/lib/utils';
+import { saveErrorText } from '../api/client';
 
 interface Props {
   cards: readonly LabelOption[];
   categories: readonly LabelOption[];
   /** 이미 입력한 일시불 (같은 줄은 처음부터 체크를 빼 두고, 카테고리 추천에도 쓴다) */
   existing: readonly Transaction[];
-  onSave: (items: NewTransaction[]) => Promise<void> | void;
+  onSave: (items: NewTransaction[]) => Promise<void>;
   onClose: () => void;
 }
 
@@ -60,6 +61,7 @@ export function ScreenshotImport({ cards, categories, existing, onSave, onClose 
   const [reading, setReading] = useState(false);
   const [progress, setProgress] = useState<{ p: number; status: 'loading' | 'reading' } | null>(null);
   const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const alive = useRef(true);
 
@@ -165,18 +167,25 @@ export function ScreenshotImport({ cards, categories, existing, onSave, onClose 
 
   // 빈 칸이 하나라도 있으면 저장하지 않는다 (버튼에 안내)
   const save = async () => {
-    if (!kept.length || missing) return;
-    await onSave(
-      kept.map((r) => ({
-        date: r.date,
-        place: r.place.trim(),
-        amount: r.amount,
-        card: r.card!,
-        category: r.category!,
-        content: r.content.trim(),
-      })),
-    );
-    onClose();
+    if (!kept.length || missing || saving) return;
+    setError('');
+    setSaving(true);
+    try {
+      await onSave(
+        kept.map((r) => ({
+          date: r.date,
+          place: r.place.trim(),
+          amount: r.amount,
+          card: r.card!,
+          category: r.category!,
+          content: r.content.trim(),
+        })),
+      );
+      onClose();
+    } catch (e) {
+      setError(saveErrorText(e));
+      setSaving(false);
+    }
   };
 
   return (
@@ -379,7 +388,13 @@ export function ScreenshotImport({ cards, categories, existing, onSave, onClose 
             {dropped > 0 && ` 날짜나 금액을 알아볼 수 없는 ${dropped}줄은 뺐어요.`}
           </p>
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            <Button type="button" className="shot-save" onClick={save} disabled={!kept.length || missing > 0}>
+            <Button
+              type="button"
+              className="shot-save"
+              onClick={save}
+              disabled={!kept.length || missing > 0 || saving}
+            >
+              {saving && <Loader2 className="animate-spin" />}
               {kept.length}건 저장 · {formatWon(total)}
             </Button>
             <Button

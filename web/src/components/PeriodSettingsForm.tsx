@@ -9,10 +9,11 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { panel } from '@/lib/ui';
 import { cn } from '@/lib/utils';
+import { saveErrorText } from '../api/client';
 
 interface Props {
   value: PeriodSettings;
-  onSave: (v: PeriodSettings) => void;
+  onSave: (v: PeriodSettings) => Promise<void>;
   onClose: () => void;
 }
 
@@ -22,16 +23,25 @@ export function PeriodSettingsForm({ value, onSave, onClose }: Props) {
   const [start, setStart] = useState(String(value.startDay));
   const [pay, setPay] = useState(value.payDay ? String(value.payDay) : '');
   const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
 
   // 검사 → 저장 → 닫기. 잘못된 값이면 안내 문구만 보여 주고 저장하지 않는다
-  const save = () => {
+  const save = async () => {
+    if (saving) return;
     const startDay = Number(start);
     const payDay = pay ? Number(pay) : undefined;
     if (!(startDay >= 1 && startDay <= 28)) return setError('시작일은 1~28로 넣어 주세요.');
     if (payDay !== undefined && !(payDay >= 1 && payDay <= 28))
       return setError('결제일은 1~28로 넣어 주세요.');
-    onSave({ startDay, payDay });
-    onClose();
+    setError('');
+    setSaving(true);
+    try {
+      await onSave({ startDay, payDay });
+      onClose();
+    } catch (e) {
+      setError(saveErrorText(e));
+      setSaving(false);
+    }
   };
 
   const dayInput = 'h-8 w-14 text-right';
@@ -40,7 +50,7 @@ export function PeriodSettingsForm({ value, onSave, onClose }: Props) {
       className={cn(panel, 'period-settings flex flex-wrap items-center gap-3')}
       onSubmit={(e) => {
         e.preventDefault();
-        save();
+        void save();
       }}
       // Esc로 닫기, Enter는 form 제출(저장)
       onKeyDown={(e) => e.key === 'Escape' && onClose()}
@@ -67,7 +77,7 @@ export function PeriodSettingsForm({ value, onSave, onClose }: Props) {
         />
         일
       </label>
-      <Button type="submit" size="sm">
+      <Button type="submit" size="sm" disabled={saving}>
         저장
       </Button>
       <Button type="button" variant="outline" size="sm" onClick={onClose}>

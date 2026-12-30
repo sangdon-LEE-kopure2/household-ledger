@@ -26,8 +26,13 @@ import {
   StatusLine,
   TextField,
   useDeferredSubmit,
+  useSave,
+  AMOUNT_MAX,
+  CONTENT_MAX,
+  PLACE_MAX,
   type FormMessage,
 } from './formKit';
+import { DEMO_READ_ONLY } from './Feedback';
 import { OptionPicker } from './OptionPicker';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -36,15 +41,18 @@ interface Props {
   /** 사용자의 카드·카테고리 목록 (순서 = 번호) */
   cards: LabelOption[];
   categories: LabelOption[];
-  onAdd: (t: NewTransaction) => void;
+  /** 저장에 실패하면 오류를 던진다 */
+  onAdd: (t: NewTransaction) => Promise<void>;
   /** 수정할 내역 (목록에서 "수정"을 누르면 들어옴) */
   editing?: Transaction | null;
-  onUpdate?: (t: Transaction) => void;
+  onUpdate: (t: Transaction) => Promise<void>;
   onCancelEdit?: () => void;
+  /** 데모 계정: 칸과 버튼을 끈다 */
+  readOnly?: boolean;
 }
 
 /** 일시불 입력·수정 */
-export function EntryForm({ cards, categories, onAdd, editing, onUpdate, onCancelEdit }: Props) {
+export function EntryForm({ cards, categories, onAdd, editing, onUpdate, onCancelEdit, readOnly }: Props) {
   // 칸마다 상태 하나씩. 금액은 콤마가 붙은 글자(amountText)로 들고 있다
   const [date, setDate] = useState(yesterday);
   const [place, setPlace] = useState('');
@@ -53,6 +61,7 @@ export function EntryForm({ cards, categories, onAdd, editing, onUpdate, onCance
   const [category, setCategory] = useState<CategoryName | null>(null);
   const [content, setContent] = useState('');
   const [message, setMessage] = useState<FormMessage | null>(null);
+  const { save, blockWhileSaving } = useSave(setMessage);
 
   // ref: 실제 입력칸 DOM을 가리킨다. Enter로 다음 칸에 포커스를 옮길 때 쓴다
   const dateRef = useRef<HTMLInputElement>(null);
@@ -110,6 +119,7 @@ export function EntryForm({ cards, categories, onAdd, editing, onUpdate, onCance
     if (!date) return fail('날짜를 입력해 주세요.', dateRef);
     if (!place.trim()) return fail('사용처를 입력해 주세요.', placeRef);
     if (!amount) return fail('금액을 입력해 주세요.', amountRef);
+    if (amount > AMOUNT_MAX) return fail(`금액은 ${formatWon(AMOUNT_MAX)}까지 넣을 수 있어요.`, amountRef);
     if (!card) return fail('카드를 골라 주세요.', cardRef);
     if (!category) return fail('카테고리를 골라 주세요.', categoryRef);
 
@@ -123,17 +133,25 @@ export function EntryForm({ cards, categories, onAdd, editing, onUpdate, onCance
       content: content.trim(),
     };
     if (editing) {
-      onUpdate?.({ ...editing, ...fields });
-      setMessage({ text: `수정했어요: ${fields.place} ${formatWon(amount)}`, error: false });
-      setDate(yesterday());
-      clear();
-      onCancelEdit?.();
+      void save(
+        () => onUpdate({ ...editing, ...fields }),
+        () => {
+          setMessage({ text: `수정했어요: ${fields.place} ${formatWon(amount)}`, error: false });
+          setDate(yesterday());
+          clear();
+          onCancelEdit?.();
+        },
+      );
       return;
     }
-    onAdd(fields);
-    setMessage({ text: `저장했어요: ${fields.place} ${formatWon(amount)}`, error: false });
-    // 날짜만 남기고 초기화 → 사용처부터 다음 건 입력
-    clear();
+    void save(
+      () => onAdd(fields),
+      () => {
+        setMessage({ text: `저장했어요: ${fields.place} ${formatWon(amount)}`, error: false });
+        // 날짜만 남기고 초기화 → 사용처부터 다음 건 입력
+        clear();
+      },
+    );
   };
 
   // Ctrl+Enter / 내용 칸 Enter 저장 (formKit.tsx 참고)
@@ -152,6 +170,7 @@ export function EntryForm({ cards, categories, onAdd, editing, onUpdate, onCance
         editing && 'entry-form-editing ring-2 ring-ring/40',
       )}
       onSubmit={onSubmit}
+      onKeyDownCapture={blockWhileSaving}
       onKeyDown={(e) => {
         if (e.key === 'Escape' && editing) cancelEdit();
         else onFormKeyDown(e);
@@ -161,69 +180,79 @@ export function EntryForm({ cards, categories, onAdd, editing, onUpdate, onCance
         <EditBanner label={`${editing.place} ${formatWon(editing.amount)}`} onCancel={cancelEdit} />
       )}
       {/* PC(lg 이상)는 7칸 한 줄, 그보다 좁으면 2칸씩 */}
-      <div className="entry-row entry-row-onetime grid grid-cols-2 items-end gap-3 lg:grid-cols-[150px_1.4fr_120px_1.3fr_1.5fr_1.6fr_auto]">
-        <TextField
-          id="f-date"
-          label="날짜"
-          type="date"
-          value={date}
-          onChange={setDate}
-          inputRef={dateRef}
-          onKeyDown={enterTo(placeRef)}
-        />
-        <TextField
-          id="f-place"
-          label="사용처"
-          value={place}
-          onChange={setPlace}
-          inputRef={placeRef}
-          onKeyDown={enterTo(amountRef)}
-        />
-        <TextField
-          id="f-amount"
-          label="금액"
-          amount
-          value={amountText}
-          onChange={setAmountText}
-          inputRef={amountRef}
-          onKeyDown={enterTo(cardRef)}
-        />
-        <OptionPicker
-          id="f-card"
-          label="카드"
-          options={cards}
-          value={card}
-          onChange={setCard}
-          onDone={() => categoryRef.current?.focus()}
-          inputRef={cardRef}
-        />
-        <OptionPicker
-          id="f-category"
-          label="카테고리"
-          options={categories}
-          value={category}
-          onChange={setCategory}
-          onDone={() => contentRef.current?.focus()}
-          inputRef={categoryRef}
-        />
-        <TextField
-          id="f-content"
-          label="내용"
-          placeholder="선택"
-          value={content}
-          onChange={setContent}
-          inputRef={contentRef}
-          onKeyDown={enterSaves}
-        />
-        <Button type="submit" className="save-button max-lg:col-span-2">
-          {editing ? '수정' : '저장'}
-        </Button>
-      </div>
-      <p className="hint mt-3 text-xs text-muted-foreground max-sm:hidden">
-        Enter: 다음 칸 · 카드/카테고리는 번호나 이름 일부 입력 후 Enter · 내용에서 Enter: 저장 · 어디서나
-        Ctrl+Enter: 저장
-      </p>
-      <StatusLine message={message} />
+      <fieldset disabled={readOnly} className="contents">
+        <div className="entry-row entry-row-onetime grid grid-cols-2 items-end gap-3 lg:grid-cols-[150px_1.4fr_120px_1.3fr_1.5fr_1.6fr_auto]">
+          <TextField
+            id="f-date"
+            label="날짜"
+            type="date"
+            value={date}
+            onChange={setDate}
+            inputRef={dateRef}
+            onKeyDown={enterTo(placeRef)}
+          />
+          <TextField
+            id="f-place"
+            label="사용처"
+            maxLength={PLACE_MAX}
+            value={place}
+            onChange={setPlace}
+            inputRef={placeRef}
+            onKeyDown={enterTo(amountRef)}
+          />
+          <TextField
+            id="f-amount"
+            label="금액"
+            amount
+            value={amountText}
+            onChange={setAmountText}
+            inputRef={amountRef}
+            onKeyDown={enterTo(cardRef)}
+          />
+          <OptionPicker
+            id="f-card"
+            label="카드"
+            options={cards}
+            value={card}
+            onChange={setCard}
+            onDone={() => categoryRef.current?.focus()}
+            inputRef={cardRef}
+          />
+          <OptionPicker
+            id="f-category"
+            label="카테고리"
+            options={categories}
+            value={category}
+            onChange={setCategory}
+            onDone={() => contentRef.current?.focus()}
+            inputRef={categoryRef}
+          />
+          <TextField
+            id="f-content"
+            label="내용"
+            placeholder="선택"
+            maxLength={CONTENT_MAX}
+            value={content}
+            onChange={setContent}
+            inputRef={contentRef}
+            onKeyDown={enterSaves}
+          />
+          <Button type="submit" className="save-button max-lg:col-span-2">
+            {editing ? '수정' : '저장'}
+          </Button>
+        </div>
+      </fieldset>
+      {readOnly ? (
+        <p className="mt-3 text-sm text-muted-foreground">{DEMO_READ_ONLY}</p>
+      ) : (
+        <>
+          <p className="hint mt-3 text-xs text-muted-foreground max-sm:hidden">
+            Enter: 다음 칸 · 카드/카테고리는 번호나 이름 일부 입력 후 Enter · 내용에서 Enter: 저장 · 어디서나
+            Ctrl+Enter: 저장
+          </p>
+          <StatusLine message={message} />
+        </>
+      )}
     </form>
   );
 }

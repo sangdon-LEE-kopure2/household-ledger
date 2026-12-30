@@ -8,19 +8,23 @@ export function PrepaidCheck({
   checked,
   label,
   onChange,
+  disabled,
 }: {
   checked: boolean;
   /** 화면 낭독기용 이름 (예: "샘플마트 53,200원") */
   label: string;
   onChange: () => void;
+  /** 데모 계정 */
+  disabled?: boolean;
 }) {
   return (
     // 기본 체크박스라서 Tab으로 이동, Space로 켜고 끄기가 저절로 된다
     <input
       type="checkbox"
-      className="prepaid-check size-4 cursor-pointer align-middle accent-primary"
+      className="prepaid-check size-4 cursor-pointer align-middle accent-primary disabled:cursor-not-allowed disabled:opacity-50"
       checked={checked}
       onChange={onChange}
+      disabled={disabled}
       aria-label={`${label} 선결제`}
       title={checked ? '선결제함: 합계에서 빠져 있어요' : '선결제하면 체크 (합계에서 빠져요)'}
     />

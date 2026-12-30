@@ -15,6 +15,8 @@ export function useRowDrag<T extends Ordered>(
   sorted: readonly T[],
   groupOf: (t: T) => string,
   onMove: (changed: T[]) => void,
+  /** false면 손잡이를 숨긴다 (데모 계정) */
+  enabled = true,
 ) {
   // armed: 손잡이를 누른 줄. 그 줄만 draggable이 된다 (줄 아무 데나 잡아 끌면 글자 선택이 안 돼서)
   // dragId: 지금 끌고 있는 줄, over: 놓을 위치 표시 (그 줄의 위/아래에 선)
@@ -73,7 +75,8 @@ export function useRowDrag<T extends Ordered>(
   const handle = (id: string, label: string) => {
     const up = neighborInGroup(sorted, groupOf, id, -1);
     const down = neighborInGroup(sorted, groupOf, id, 1);
-    if (!up && !down) return <span className="drag-handle-space inline-block w-5" aria-hidden />;
+    if (!enabled || (!up && !down))
+      return <span className="drag-handle-space inline-block w-5" aria-hidden />;
     // 키보드로도 순서 변경: ↑ 같은 날짜의 윗줄과, ↓ 아랫줄과 자리 바꾸기
     const onKeyDown = (e: KeyboardEvent) => {
       const to = e.key === 'ArrowUp' ? up : e.key === 'ArrowDown' ? down : null;

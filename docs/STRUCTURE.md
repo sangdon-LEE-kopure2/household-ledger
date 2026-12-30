@@ -9,30 +9,39 @@
 household-ledger/
 ├─ web/      화면. React 19 + TypeScript + Vite, Tailwind 4 + shadcn/ui
 ├─ shared/   web과 api가 같이 쓰는 순수 TypeScript (타입, 기간·합계 계산, 파일 형식)
-├─ api/      서버. NestJS + Prisma + PostgreSQL(Supabase). 아직 화면과 연결 전
+├─ api/      서버. NestJS + Prisma + PostgreSQL(Supabase)
 ├─ private/  내 실제 가계부 파일 (git에 안 올림)
 └─ docs/     이 문서
 ```
 
 - **shared를 따로 둔 이유**: "12월 기간이 언제부터 언제까지인지", "합계가 얼마인지" 같은 규칙을
   화면과 서버가 똑같이 계산해야 해서, 한 곳에 두고 둘 다 가져다 씁니다.
-- 화면은 지금 **브라우저 localStorage**에 저장합니다. 서버(api/)는 로그인 단계에서 연결할 예정입니다.
+- 로그인한 계정의 내역은 **API 서버를 거쳐 DB**에 저장합니다. 브라우저에는 로그인 토큰만 둡니다.
 
 ## 2. 화면(web/src) 폴더
 
 ```
 web/src/
 ├─ main.tsx            시작점. #root에 <App />을 그린다
-├─ App.tsx             화면 전체 조립 + 대부분의 상태(지금 탭, 보고 있는 기간, 수정 중인 항목)
+├─ App.tsx             로그인 상태에 따라 화면 고르기 (로딩 / 로그인 / 가계부)
+├─ LedgerApp.tsx       가계부 화면 전체 조립 + 대부분의 상태(지금 탭, 보고 있는 기간, 수정 중인 항목)
+├─ api/
+│  ├─ client.ts        서버 호출, 오류를 한국어 문구로
+│  └─ token.ts         로그인 토큰 보관 (localStorage)
 ├─ hooks/
-│  ├─ useProfiles.ts   사용자 목록·선택, 사용자별 기간 기준과 카드·카테고리
-│  └─ useLedger.ts     고른 사용자의 일시불·할부·고정지출 읽기/추가/수정/삭제
+│  ├─ useSession.ts    로그인 확인(GET /me), 로그인·로그아웃, 만료 처리
+│  └─ useLedger.ts     이 계정의 일시불·할부·고정지출 읽기와 불러오는 중/실패 상태
 ├─ storage/
 │  ├─ types.ts         저장소 약속(LedgerStore 인터페이스)
-│  ├─ localStore.ts    localStorage로 만든 실제 저장소
-│  └─ index.ts         앱이 쓰는 store (서버로 바꿀 때 여기만 교체)
+│  ├─ apiStore.ts      API 서버에 저장하는 실제 구현
+│  ├─ ledgerSync.ts    화면 먼저 바꾸기, 실패하면 되돌리기
+│  ├─ browserData.ts   로그인 전에 브라우저에 있던 내역 (읽기 전용)
+│  └─ index.ts         입구
 ├─ components/
-│  ├─ ProfileBar       사용자 선택 + 새 사용자/기간 설정/카드·카테고리 버튼
+│  ├─ AuthScreen       로그인·회원가입
+│  ├─ BrowserDataImport  브라우저에 있던 가계부를 가져올지 묻는 화면
+│  ├─ Feedback         로딩·오류·빈 상태·데모 안내
+│  ├─ AccountBar       계정 이름 + 기간 설정/카드·카테고리 버튼
 │  ├─ DataTools        캡처로 가져오기 / JSON 가져오기·내보내기 버튼
 │  ├─ PeriodSettingsForm  기간 설정 패널 (시작일, 결제일)
 │  ├─ LabelManager     카드·카테고리 관리 패널
@@ -58,9 +67,10 @@ web/src/
 ## 3. React 화면 구성 (컴포넌트 나무)
 
 ```
-<App>
+<App>  로그인 전이면 <AuthScreen>, 로그인하면 ↓
+<LedgerApp>
 ├─ <header>
-│  ├─ <ProfileBar>           사용자·설정 버튼
+│  ├─ <AccountBar>           계정·설정 버튼
 │  ├─ <DataTools>            캡처/가져오기/내보내기
 │  └─ <nav month-nav>        ‹ 기간 이름·날짜 범위 ›
 ├─ <PeriodSettingsForm>      (버튼으로 열 때만)
@@ -79,19 +89,20 @@ web/src/
 ## 4. 데이터가 흐르는 길
 
 ```
-localStorage ⇄ storage/localStore ⇄ hooks(useProfiles, useLedger) → App → props → 컴포넌트
-                                                      ↑                              │
-                                                      └──────── 콜백(onAdd 등) ──────┘
+DB ⇄ API 서버 ⇄ api/client ⇄ storage(apiStore, ledgerSync) ⇄ useLedger → LedgerApp → props → 컴포넌트
+                                                              ↑                          │
+                                                              └──── 콜백(onAdd 등) ──────┘
 ```
 
-1. **읽기**: `useProfiles`가 사용자 목록을, `useLedger`가 고른 사용자의 "전체" 내역을 읽습니다.
-2. **기간 거르기**: App이 shared 함수(`transactionsInPeriod`, `installmentsInPeriod`, `fixedInPeriod`)로
+1. **읽기**: `useSession`이 계정 정보(기간 설정, 카드·카테고리)를, `useLedger`가 이 계정의 "전체" 내역을 읽습니다.
+2. **기간 거르기**: LedgerApp이 shared 함수(`transactionsInPeriod`, `installmentsInPeriod`, `fixedInPeriod`)로
    지금 보고 있는 기간의 항목만 골라내고, `monthTotals`로 합계를 냅니다.
 3. **그리기**: 골라낸 목록과 합계를 props로 폼·목록·요약에 내려줍니다.
 4. **바꾸기**: 컴포넌트는 직접 저장하지 않고 `onAdd`, `onUpdate`, `onRemove`, `onReorder` 같은 콜백을 부릅니다.
-   훅이 먼저 저장소에 저장하고, 성공하면 화면 상태를 바꿉니다. 그래서 새로고침해도 화면과 저장 내용이 같습니다.
+   새 내역은 서버가 저장한 뒤에 화면에 넣고, 체크·수정·삭제·순서는 화면을 먼저 바꾼 뒤 서버에 보냅니다.
+   서버 저장이 실패하면 화면을 원래대로 되돌리고 오류를 보여 줍니다 (`storage/ledgerSync.ts`).
 
-상태 관리 라이브러리(Redux 등)는 쓰지 않습니다. 화면이 하나라서 "App이 상태를 들고 props로 내려준다"로 충분합니다.
+상태 관리 라이브러리(Redux 등)는 쓰지 않습니다. 화면이 하나라서 "LedgerApp이 상태를 들고 props로 내려준다"로 충분합니다.
 
 ## 5. 핵심 개념
 
@@ -121,7 +132,7 @@ localStorage ⇄ storage/localStore ⇄ hooks(useProfiles, useLedger) → App �
 
 ```
 npm install        처음 한 번 (shared도 같이 빌드됨)
-npm run dev        화면 개발 서버 (http://localhost:5173)
+npm run dev        화면 개발 서버 (http://localhost:5173, 서버도 켜져 있어야 로그인됨)
 npm run build      배포용 빌드
 npm run dev:api    서버 (DB 설정 필요, api/.env)
 ```

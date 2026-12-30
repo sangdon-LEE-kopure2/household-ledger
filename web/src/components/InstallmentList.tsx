@@ -38,6 +38,8 @@ interface Props {
   /** 지금 보는 기간 (선결제는 이 기간 결제분만) */
   period: string;
   editingId?: string;
+  /** 데모 계정: 바꾸는 버튼을 모두 끈다 */
+  readOnly?: boolean;
   /** 끌어서 순서를 바꾼 항목들 (order가 바뀐 것만) */
   onReorder: (changed: Installment[]) => void;
 }
@@ -51,12 +53,14 @@ export function InstallmentList({
   period,
   editingId,
   onReorder,
+  readOnly,
 }: Props) {
   // rows는 이미 구매일 → 순서로 정렬돼 있다 (shared installmentsInPeriod)
   const drag = useRowDrag(
     rows.map((r) => r.item),
     (t) => t.purchaseDate,
     onReorder,
+    !readOnly,
   );
   // 빈 목록 처리는 훅 다음에 (훅은 항상 같은 순서로 불러야 함)
   if (rows.length === 0) return <p className={emptyText}>이 기간에 결제되는 할부가 없어요.</p>;
@@ -88,6 +92,7 @@ export function InstallmentList({
             >
               <td className={checkCell}>
                 <PrepaidCheck
+                  disabled={readOnly}
                   checked={prepaid}
                   label={`${item.place} ${round}회차 ${formatAmount(item.monthlyAmount)}원`}
                   onChange={() =>
@@ -118,6 +123,7 @@ export function InstallmentList({
                   type="button"
                   variant="ghost"
                   size="xs"
+                  disabled={readOnly}
                   className="edit-button text-muted-foreground hover:text-foreground"
                   aria-label={`${item.place} 할부 수정`}
                   onClick={() => onEdit(item)}
@@ -128,6 +134,7 @@ export function InstallmentList({
                   type="button"
                   variant="ghost"
                   size="xs"
+                  disabled={readOnly}
                   className="delete-button text-muted-foreground hover:border-destructive/40 hover:bg-destructive/5 hover:text-destructive"
                   aria-label={`${item.place} 할부 삭제 (모든 회차)`}
                   title="모든 회차에서 삭제"

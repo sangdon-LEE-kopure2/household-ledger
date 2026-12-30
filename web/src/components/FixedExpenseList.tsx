@@ -44,6 +44,8 @@ interface Props {
   onRemove: (id: string) => void;
   onEdit: (item: FixedExpense) => void;
   editingId?: string;
+  /** 데모 계정: 바꾸는 버튼을 모두 끈다 */
+  readOnly?: boolean;
   /** 끌어서 순서를 바꾼 항목들 (order가 바뀐 것만) */
   onReorder: (changed: FixedExpense[]) => void;
   /** FixedExpenseList가 만들어서 섹션들에 넘긴다 (섹션끼리 같은 끌기 상태를 써야 해서) */
@@ -56,10 +58,12 @@ function AmountCell({
   row,
   period,
   onUpdate,
+  readOnly,
 }: {
   row: FixedInPeriod;
   period: string;
   onUpdate: Props['onUpdate'];
+  readOnly?: boolean;
 }) {
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState('');
@@ -95,8 +99,9 @@ function AmountCell({
   return (
     <button
       type="button"
+      disabled={readOnly}
       className={cn(
-        'amount-button cursor-pointer rounded px-1 tabular underline decoration-dotted decoration-muted-foreground/60 underline-offset-4 hover:bg-muted',
+        'amount-button cursor-pointer rounded px-1 tabular underline decoration-dotted decoration-muted-foreground/60 underline-offset-4 hover:bg-muted disabled:cursor-default disabled:no-underline disabled:hover:bg-transparent',
         overridden && 'amount-overridden font-semibold text-blue-700',
       )}
       title={
@@ -113,7 +118,7 @@ function AmountCell({
 }
 
 // 섹션 안의 줄들. 결제수단 배지 색을 위해 카드 + 계좌이체 선택지를 만든다
-function Rows({ cards, rows, period, onUpdate, onRemove, onEdit, editingId, drag }: Props) {
+function Rows({ cards, rows, period, onUpdate, onRemove, onEdit, editingId, drag, readOnly }: Props) {
   const methods = payMethodOptions(cards);
   return (
     <>
@@ -130,6 +135,7 @@ function Rows({ cards, rows, period, onUpdate, onRemove, onEdit, editingId, drag
           >
             <td className={checkCell}>
               <PrepaidCheck
+                disabled={readOnly}
                 checked={row.prepaid}
                 label={`${item.place} ${formatAmount(row.amount)}원`}
                 onChange={() =>
@@ -143,7 +149,7 @@ function Rows({ cards, rows, period, onUpdate, onRemove, onEdit, editingId, drag
             </td>
             <td>{item.place}</td>
             <td className={numCell}>
-              <AmountCell row={row} period={period} onUpdate={onUpdate} />
+              <AmountCell row={row} period={period} onUpdate={onUpdate} readOnly={readOnly} />
             </td>
             <td>
               <Badge label={item.method} color={labelColor(methods, item.method)} />
@@ -154,6 +160,7 @@ function Rows({ cards, rows, period, onUpdate, onRemove, onEdit, editingId, drag
                 type="button"
                 variant="ghost"
                 size="xs"
+                disabled={readOnly}
                 className="edit-button text-muted-foreground hover:text-foreground"
                 aria-label={`${item.place} 고정지출 수정`}
                 title="결제일·사용처·기본 금액·결제수단·내용 수정"
@@ -165,6 +172,7 @@ function Rows({ cards, rows, period, onUpdate, onRemove, onEdit, editingId, drag
                 type="button"
                 variant="ghost"
                 size="xs"
+                disabled={readOnly}
                 className="delete-button text-muted-foreground hover:border-destructive/40 hover:bg-destructive/5 hover:text-destructive"
                 title={isNew ? '삭제' : '이 기간부터 안 나오게 (지난 기간은 그대로)'}
                 onClick={() =>
@@ -208,6 +216,7 @@ export function FixedExpenseList(props: Props) {
     rows.map((r) => r.item),
     (t) => `${dateOf.get(t.id)}|${t.method === '계좌이체'}`,
     props.onReorder,
+    !props.readOnly,
   );
   if (rows.length === 0) return <p className={emptyText}>등록된 고정지출이 없어요.</p>;
 

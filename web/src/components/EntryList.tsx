@@ -35,11 +35,22 @@ interface Props {
   onUpdate: (t: Transaction) => void;
   /** 수정 중인 내역 id (줄 강조) */
   editingId?: string;
+  /** 데모 계정: 바꾸는 버튼을 모두 끈다 */
+  readOnly?: boolean;
   /** 끌어서 순서를 바꾼 항목들 (order가 바뀐 것만) */
   onReorder: (changed: Transaction[]) => void;
 }
 
-export function EntryList({ labels, transactions, onRemove, onEdit, onUpdate, editingId, onReorder }: Props) {
+export function EntryList({
+  labels,
+  transactions,
+  onRemove,
+  onEdit,
+  onUpdate,
+  editingId,
+  onReorder,
+  readOnly,
+}: Props) {
   // 날짜순, 같은 날은 끌어서 정한 순서 (없으면 입력한 순서)
   const sorted = [...transactions].sort(
     compareDateOrder(
@@ -48,7 +59,7 @@ export function EntryList({ labels, transactions, onRemove, onEdit, onUpdate, ed
     ),
   );
   // 같은 날짜끼리만 끌어서 순서를 바꿀 수 있게 (lib/useRowDrag.tsx)
-  const drag = useRowDrag(sorted, (t) => t.date, onReorder);
+  const drag = useRowDrag(sorted, (t) => t.date, onReorder, !readOnly);
 
   // 훅(useRowDrag)은 항상 같은 순서로 불러야 해서, 빈 목록 처리는 훅 다음에 한다
   if (transactions.length === 0) {
@@ -82,6 +93,7 @@ export function EntryList({ labels, transactions, onRemove, onEdit, onUpdate, ed
             >
               <td className={checkCell}>
                 <PrepaidCheck
+                  disabled={readOnly}
                   checked={!!t.prepaid}
                   label={`${t.place} ${formatAmount(t.amount)}원`}
                   // 체크하면 prepaid를 뒤집어 저장 → 합계에서 빠짐
@@ -106,6 +118,7 @@ export function EntryList({ labels, transactions, onRemove, onEdit, onUpdate, ed
                   type="button"
                   variant="ghost"
                   size="xs"
+                  disabled={readOnly}
                   className="edit-button text-muted-foreground hover:text-foreground"
                   aria-label={`${t.place} ${formatAmount(t.amount)}원 수정`}
                   // 위 입력 폼을 이 내역의 수정 모드로
@@ -117,6 +130,7 @@ export function EntryList({ labels, transactions, onRemove, onEdit, onUpdate, ed
                   type="button"
                   variant="ghost"
                   size="xs"
+                  disabled={readOnly}
                   className="delete-button text-muted-foreground hover:border-destructive/40 hover:bg-destructive/5 hover:text-destructive"
                   aria-label={`${t.place} ${formatAmount(t.amount)}원 삭제`}
                   onClick={() => onRemove(t.id)}

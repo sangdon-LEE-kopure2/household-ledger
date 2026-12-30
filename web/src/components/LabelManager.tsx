@@ -22,6 +22,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { panel } from '@/lib/ui';
 import { cn } from '@/lib/utils';
+import { saveErrorText } from '../api/client';
 import { Badge } from './Badge';
 
 /** 새로 추가할 때 차례로 쓰는 색 */
@@ -237,6 +238,7 @@ export function LabelManager({ value, defaultStartDay, usage, onSave, onClose }:
 
   // 저장: 초안 → 저장 모양으로 정리 → 바뀐 이름 목록 만들기 → 검사(shared/constants/labels.ts) → 저장
   const save = async () => {
+    if (saving) return;
     const strip = (rows: Row[]) =>
       rows.map((r) => ({
         name: r.name.trim(),
@@ -254,12 +256,13 @@ export function LabelManager({ value, defaultStartDay, usage, onSave, onClose }:
     // 이름 비었음/중복/너무 김, 계좌이체와 같은 이름 등을 검사. 문제가 있으면 안내만 하고 저장 안 함
     const problem = validateLabels(labels) ?? validateRenames(value, labels, renames);
     if (problem) return setError(problem);
+    setError('');
     setSaving(true);
     try {
       await onSave(labels, renames);
       onClose();
     } catch (e) {
-      setError(e instanceof Error ? e.message : '저장하지 못했어요.');
+      setError(saveErrorText(e));
     } finally {
       setSaving(false);
     }
