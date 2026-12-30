@@ -20,6 +20,8 @@ function createClient(databaseUrl: string) {
 }
 
 export type Db = ReturnType<typeof createClient>;
+/** 일반 클라이언트와 트랜잭션 클라이언트 둘 다 받을 때 쓰는 타입. 사용자 조건 검사는 양쪽 모두 걸린다 */
+export type DbClient = Pick<Db, 'user' | 'transaction' | 'installment' | 'fixedExpense'>;
 
 @Injectable()
 export class PrismaService implements OnModuleDestroy {

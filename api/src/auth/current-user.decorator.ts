@@ -3,10 +3,12 @@ import { createParamDecorator, type ExecutionContext } from '@nestjs/common';
 export interface AuthUser {
   id: string;
   email: string;
+  /** 데모 계정인지 (이메일이 DEMO_EMAIL과 같음). DemoPolicy가 쓴다 */
+  isDemo: boolean;
 }
 
 /**
- * 로그인한 사용자. 가드가 인증 정보(②단계: x-dev-user 헤더, ③단계: JWT)에서만 채운다.
+ * 로그인한 사용자. 가드가 JWT에서만 채운다.
  * 요청 본문이나 쿼리의 userId는 절대 쓰지 않는다.
  */
 export const CurrentUser = createParamDecorator((_: unknown, ctx: ExecutionContext): AuthUser => {

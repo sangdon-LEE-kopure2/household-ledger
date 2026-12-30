@@ -11,19 +11,17 @@ import type { ScreenshotRow } from '@household-ledger/shared';
  * 비밀값(AI 키 등)은 여기 두지 않는다. VITE_로 시작하는 값은 브라우저에 그대로 보인다.
  */
 const API_URL = (import.meta.env.VITE_API_URL as string | undefined) ?? 'http://localhost:3000';
-/** ②단계 개발용 사용자 (로그인 전까지). API가 AUTH_MODE=dev일 때만 통한다 */
-const DEV_USER = (import.meta.env.VITE_DEV_USER as string | undefined) ?? 'local@example.com';
 
 // 서버 오류를 화면에 보여 줄 한국어 메시지로 바꿔 던진다
 export class ApiError extends Error {}
 
-// POST 요청 공통 처리: 주소·헤더·JSON 변환·오류 메시지
-async function post<T>(path: string, body: unknown, signal?: AbortSignal): Promise<T> {
+// POST 요청 공통 처리: 주소·헤더·JSON 변환·오류 메시지. token은 로그인(POST /auth/login)에서 받은 accessToken
+async function post<T>(path: string, token: string, body: unknown, signal?: AbortSignal): Promise<T> {
   let res: Response;
   try {
     res = await fetch(`${API_URL}${path}`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-dev-user': DEV_USER },
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
       body: JSON.stringify(body),
       signal,
     });
@@ -46,8 +44,10 @@ export interface ScreenshotImage {
   data: string;
 }
 
-// 캡처 이미지를 서버로 보내 AI가 읽은 내역 줄을 받는다 (하루 횟수 제한은 서버에서)
+// 캡처 이미지를 서버로 보내 AI가 읽은 내역 줄을 받는다 (하루 횟수 제한은 서버에서).
+// 카드·카테고리는 서버에 저장된 내 목록을 쓴다. 서버에서 AI_ENABLED=true일 때만 열린다
 export const readScreenshot = (
-  body: { images: ScreenshotImage[]; cards: string[]; categories: string[]; today: string },
+  token: string,
+  body: { images: ScreenshotImage[]; today: string },
   signal?: AbortSignal,
-) => post<{ rows: ScreenshotRow[]; dropped: number }>('/ai/read-screenshot', body, signal);
+) => post<{ rows: ScreenshotRow[]; dropped: number }>('/ai/read-screenshot', token, body, signal);

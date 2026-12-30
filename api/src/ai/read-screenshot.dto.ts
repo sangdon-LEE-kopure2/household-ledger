@@ -36,24 +36,6 @@ export class ReadScreenshotDto {
   @Type(() => ScreenshotImageDto)
   images!: ScreenshotImageDto[];
 
-  /**
-   * 개발 모드(AUTH_MODE=dev) 전용: 화면이 아직 localStorage를 쓰는 동안 화면의 카드·카테고리 이름을 같이 보낸다.
-   * 로그인(jwt) 모드에서는 무시하고 서버에 저장된 목록을 쓴다.
-   */
-  @IsOptional()
-  @IsArray()
-  @ArrayMaxSize(50)
-  @IsString({ each: true })
-  @MaxLength(20, { each: true })
-  cards?: string[];
-
-  @IsOptional()
-  @IsArray()
-  @ArrayMaxSize(50)
-  @IsString({ each: true })
-  @MaxLength(20, { each: true })
-  categories?: string[];
-
   /** 년도를 정할 기준 날짜 (화면의 오늘). 없으면 서버 날짜 */
   @IsOptional()
   @Matches(/^\d{4}-\d{2}-\d{2}$/)

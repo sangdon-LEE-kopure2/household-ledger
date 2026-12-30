@@ -1,14 +1,10 @@
 import type { INestApplication } from '@nestjs/common';
-import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import type { ScreenshotRawRow } from '@household-ledger/shared';
 import { SCREENSHOT_READER, ReaderError, type ScreenshotReader } from '../src/ai/screenshot-reader.js';
-import { AppModule } from '../src/app.module.js';
-import { APP_CONFIG, loadConfig } from '../src/config.js';
-import { setupApp } from '../src/setup-app.js';
+import { createTestApp, signupAs, type AuthHeader } from './helpers.js';
 
 // 진짜 AI는 부르지 않는다 (비용·키 없음). 가짜 reader로 서버 쪽 흐름만 검사
-const U = { 'x-dev-user': 'ai-user@example.com' };
 const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
 
 const fakeRows: ScreenshotRawRow[] = [
@@ -35,6 +31,7 @@ const fakeRows: ScreenshotRawRow[] = [
 
 describe('POST /ai/read-screenshot', () => {
   let app: INestApplication;
+  let U: AuthHeader;
   const calls: { images: number; labels: { cards: string[] }; today: string }[] = [];
   let next: 'ok' | 'refuse' = 'ok';
   const reader: ScreenshotReader = {
@@ -46,15 +43,10 @@ describe('POST /ai/read-screenshot', () => {
   };
 
   beforeAll(async () => {
-    const mod = await Test.createTestingModule({ imports: [AppModule] })
-      .overrideProvider(SCREENSHOT_READER)
-      .useValue(reader)
-      .overrideProvider(APP_CONFIG)
-      .useValue({ ...loadConfig(), aiDailyLimit: 4 })
-      .compile();
-    app = mod.createNestApplication();
-    setupApp(app);
-    await app.init();
+    app = await createTestApp({ aiEnabled: true, aiDailyLimit: 3 }, (b) =>
+      b.overrideProvider(SCREENSHOT_READER).useValue(reader),
+    );
+    U = await signupAs(app, 'ai-user@example.com');
   });
   afterAll(() => app.close());
 
@@ -91,19 +83,6 @@ describe('POST /ai/read-screenshot', () => {
     expect(tx.body).toHaveLength(0);
   });
 
-  it('개발 모드에서는 화면이 보낸 카드·카테고리 이름으로 읽는다', async () => {
-    await request(app.getHttpServer())
-      .post('/ai/read-screenshot')
-      .set(U)
-      .send({
-        images: [{ mediaType: 'image/png', data: PNG }],
-        cards: ['테스트카드'],
-        categories: ['테스트분류'],
-      })
-      .expect(200);
-    expect(calls.at(-1)!.labels).toEqual({ cards: ['테스트카드'], categories: ['테스트분류'] });
-  });
-
   it('입력 검사: 이미지 없음·형식 틀림·너무 많음', async () => {
     const post = (body: object) => request(app.getHttpServer()).post('/ai/read-screenshot').set(U).send(body);
     await post({ images: [] }).expect(400);
@@ -134,13 +113,33 @@ describe('POST /ai/read-screenshot', () => {
       .set(U)
       .send({ images: [{ mediaType: 'image/png', data: PNG }] })
       .expect(429);
-    expect(r2.body.message).toContain('4번');
+    expect(r2.body.message).toContain('3번');
   });
 
-  it('로그인(개발용 헤더) 없이는 못 쓴다', async () => {
+  it('로그인 없이는 못 쓴다', async () => {
     await request(app.getHttpServer())
       .post('/ai/read-screenshot')
       .send({ images: [{ mediaType: 'image/png', data: PNG }] })
       .expect(401);
+  });
+});
+
+describe('AI 보관 상태 (기본값)', () => {
+  let app: INestApplication;
+  afterEach(() => app.close());
+  const body = { images: [{ mediaType: 'image/png', data: PNG }] };
+
+  it('AI_ENABLED가 없으면 키가 없어도 서버가 뜨고, 경로는 404', async () => {
+    app = await createTestApp({ anthropicApiKey: null });
+    const U = await signupAs(app, 'ai-off@example.com');
+    await request(app.getHttpServer()).get('/health').expect(200);
+    await request(app.getHttpServer()).post('/ai/read-screenshot').set(U).send(body).expect(404);
+  });
+
+  it('켰는데 키가 없으면 서버는 뜨고 그 기능만 503', async () => {
+    app = await createTestApp({ aiEnabled: true, anthropicApiKey: null });
+    const U = await signupAs(app, 'ai-nokey@example.com');
+    await request(app.getHttpServer()).get('/me').set(U).expect(200);
+    await request(app.getHttpServer()).post('/ai/read-screenshot').set(U).send(body).expect(503);
   });
 });

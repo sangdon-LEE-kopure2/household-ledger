@@ -1,8 +1,8 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import type { FixedExpense, NewFixedExpense } from '@household-ledger/shared';
-import { PERIOD_RE } from '../common/ledger-values.js';
+import { AMOUNT_MAX, PERIOD_RE } from '../common/ledger-values.js';
 import { LabelsService } from '../labels/labels.service.js';
-import { PrismaService } from '../prisma/prisma.service.js';
+import { PrismaService, type DbClient } from '../prisma/prisma.service.js';
 import type { CreateFixedExpenseDto, UpdateFixedExpenseDto } from './fixed-expense.dto.js';
 
 type Row = {
@@ -36,10 +36,10 @@ const toFixed = (r: Row): FixedExpense => {
   } as FixedExpense;
 };
 
-function checkAmounts(amounts: Record<string, unknown> | undefined) {
+export function checkAmounts(amounts: Record<string, unknown> | undefined) {
   if (!amounts) return;
   for (const [k, v] of Object.entries(amounts)) {
-    if (!PERIOD_RE.test(k) || !Number.isInteger(v) || (v as number) < 0) {
+    if (!PERIOD_RE.test(k) || !Number.isInteger(v) || (v as number) < 0 || (v as number) > AMOUNT_MAX) {
       throw new BadRequestException('amountByPeriod는 { "YYYY-MM": 0 이상의 정수 } 형식이어야 해요.');
     }
   }
@@ -53,8 +53,8 @@ export class FixedExpensesService {
     private readonly labels: LabelsService,
   ) {}
 
-  async list(userId: string): Promise<FixedExpense[]> {
-    const rows = await this.prisma.db.fixedExpense.findMany({
+  async list(userId: string, db: DbClient = this.prisma.db): Promise<FixedExpense[]> {
+    const rows = await db.fixedExpense.findMany({
       where: { userId },
       orderBy: [{ day: 'asc' }, { createdAt: 'asc' }],
     });
@@ -67,10 +67,10 @@ export class FixedExpensesService {
     return toFixed(row);
   }
 
-  async createMany(userId: string, items: NewFixedExpense[]): Promise<number> {
+  async createMany(userId: string, items: NewFixedExpense[], db: DbClient = this.prisma.db): Promise<number> {
     if (!items.length) return 0;
     items.forEach((t) => checkAmounts(t.amountByPeriod));
-    const res = await this.prisma.db.fixedExpense.createMany({
+    const res = await db.fixedExpense.createMany({
       data: items.map((t) => ({
         ...t,
         amountByPeriod: t.amountByPeriod ?? {},

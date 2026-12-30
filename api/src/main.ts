@@ -10,8 +10,6 @@ async function bootstrap() {
   setupApp(app);
   const config = app.get<AppConfig>(APP_CONFIG);
   await app.listen(config.port, '0.0.0.0');
-  console.log(
-    `API 서버: http://localhost:${config.port} (인증: ${config.authMode}, CORS: ${config.corsOrigins.join(', ')})`,
-  );
+  console.log(`API 서버: http://localhost:${config.port} (CORS: ${config.corsOrigins.join(', ')})`);
 }
 await bootstrap();

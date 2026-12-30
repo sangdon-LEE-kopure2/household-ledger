@@ -10,7 +10,7 @@ import {
   Min,
   MinLength,
 } from 'class-validator';
-import { IsLabelName, DATE_RE, PERIOD_RE } from '../common/ledger-values.js';
+import { AMOUNT_MAX, IsLabelName, DATE_RE, PERIOD_RE } from '../common/ledger-values.js';
 
 export class CreateInstallmentDto {
   @Matches(DATE_RE, { message: 'purchaseDate는 YYYY-MM-DD 형식이어야 해요.' })
@@ -23,6 +23,7 @@ export class CreateInstallmentDto {
 
   @IsInt()
   @Min(1)
+  @Max(AMOUNT_MAX)
   monthlyAmount: number;
 
   @IsInt()
@@ -68,6 +69,7 @@ export class UpdateInstallmentDto {
   @IsOptional()
   @IsInt()
   @Min(1)
+  @Max(AMOUNT_MAX)
   monthlyAmount?: number;
 
   @IsOptional()

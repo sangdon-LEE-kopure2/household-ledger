@@ -26,10 +26,7 @@ export class AiService {
       );
     }
     this.countUse(userId);
-    const labels =
-      this.config.authMode === 'dev' && dto.cards && dto.categories
-        ? { cards: dto.cards, categories: dto.categories }
-        : await this.savedLabels(userId);
+    const labels = await this.savedLabels(userId);
     const today = dto.today ?? toDateString(new Date());
     try {
       const raw = await this.reader.read(dto.images, labels, today);

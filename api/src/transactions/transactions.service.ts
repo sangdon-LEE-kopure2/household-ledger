@@ -2,7 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import type { NewTransaction, Transaction } from '@household-ledger/shared';
 import { fromDbDate, toDbDate } from '../common/ledger-values.js';
 import { LabelsService } from '../labels/labels.service.js';
-import { PrismaService } from '../prisma/prisma.service.js';
+import { PrismaService, type DbClient } from '../prisma/prisma.service.js';
 import type { CreateTransactionDto, UpdateTransactionDto } from './transaction.dto.js';
 
 type Row = {
@@ -41,8 +41,12 @@ export class TransactionsService {
     private readonly labels: LabelsService,
   ) {}
 
-  async list(userId: string, range: { from?: string; to?: string } = {}): Promise<Transaction[]> {
-    const rows = await this.prisma.db.transaction.findMany({
+  async list(
+    userId: string,
+    range: { from?: string; to?: string } = {},
+    db: DbClient = this.prisma.db,
+  ): Promise<Transaction[]> {
+    const rows = await db.transaction.findMany({
       where: {
         userId,
         date: {
@@ -63,9 +67,9 @@ export class TransactionsService {
     return toTransaction(row);
   }
 
-  async createMany(userId: string, items: NewTransaction[]): Promise<number> {
+  async createMany(userId: string, items: NewTransaction[], db: DbClient = this.prisma.db): Promise<number> {
     if (!items.length) return 0;
-    const res = await this.prisma.db.transaction.createMany({
+    const res = await db.transaction.createMany({
       data: items.map((t) => ({ ...t, date: toDbDate(t.date), userId })),
     });
     return res.count;

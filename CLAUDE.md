@@ -22,12 +22,16 @@
   - 수정·삭제는 `{ id, userId }` 조건으로 하고, 영향받은 행이 0이면 404.
   - 다른 사용자 데이터에 접근이 안 되는지 e2e 테스트로 확인한다.
   - 안전장치: `api/src/prisma/user-scope.ts`가 사용자 데이터 모델의 모든 Prisma 호출을 검사한다. where/data에 userId가 없거나 id만으로 찾는 연산(findUnique·update·delete·upsert)을 쓰면 DB에 닿기 전에 에러. 새 사용자 데이터 모델을 만들면 `USER_SCOPED_MODELS`에 꼭 추가한다.
-- **데모 계정 1개**를 둔다 (포트폴리오에서 바로 눌러볼 수 있게). 시드에는 샘플 데이터만 넣는다.
+- **DB 테이블은 RLS를 켜고 정책은 만들지 않는다** (2026-12-30, 마이그레이션 `20261230050000_enable_rls`).
+  - 이유: Supabase Data API는 꺼 두었고 쓰지 않는다. 실수로 켜져도 정책이 없으면 anon·authenticated 역할은 아무 행도 못 본다.
+  - 앱에 영향 없음: Prisma는 테이블 소유자(postgres)로 접속하고 Postgres는 소유자에게 RLS를 적용하지 않는다. 그래서 `FORCE ROW LEVEL SECURITY`는 쓰지 않는다.
+  - 새 테이블을 만들면 그 마이그레이션에서 `ENABLE ROW LEVEL SECURITY`도 같이 켠다. 접속 계정을 소유자가 아닌 역할로 바꾸면 앱이 행을 못 보니 먼저 이 규칙을 다시 본다.
+- **데모 계정 1개**를 둔다 (포트폴리오에서 바로 눌러볼 수 있게). **읽기 전용**이다 (2026-12-30 결정). 시드에는 샘플 데이터만 넣는다.
 - **실제 가계부 데이터는 공개 저장소와 데모 계정에 절대 넣지 않는다.**
 - **비밀값은 `.env`에만.** DB 접속 정보, JWT 시크릿, 키는 `.env`에 두고 `.gitignore`로 제외한다. 저장소에는 값 없는 `.env.example`만 올린다.
 - **환경변수는 배포 기준으로 나눈다.**
   - web: `VITE_API_URL`
-  - api: `DATABASE_URL`(Supabase 풀러), `DIRECT_URL`(마이그레이션용 직접 연결), `JWT_SECRET`, `JWT_EXPIRES_IN`, `CORS_ORIGIN`(Vercel 주소, 쉼표로 여러 개), `PORT`
+  - api: `DATABASE_URL`(Supabase 풀러), `DIRECT_URL`(마이그레이션용 직접 연결), `JWT_SECRET`(필수, 32자 이상), `JWT_EXPIRES_IN`(기본 7d), `CORS_ORIGIN`(Vercel 주소, 쉼표로 여러 개), `PORT`, `TRUST_PROXY_HOPS`(배포 때 앞단 프록시 수), `DEMO_EMAIL`(필수, 이 이메일의 계정이 읽기 전용), 시드용 `DEMO_PASSWORD`
 - 진행 순서: **① 화면 개편 → ② NestJS API → ③ 로그인 → ④ 배포.** 단계마다 확인받고 넘어간다.
 
 ## 화면 디자인 (2026-12-22)
@@ -121,25 +125,41 @@
 
 ```
 npm install          # web·shared·api 설치 (workspaces). 끝나면 shared를 자동 빌드(postinstall)
-npm run dev          # web 개발 서버 (아직 localStorage 사용, ③단계에서 API 연결)
+npm run dev          # web 개발 서버 (아직 localStorage 사용, API 연결은 남은 일)
 npm run build        # shared + web 빌드
 npm run build:api    # shared + api 빌드 (prisma generate 포함)
 npm run dev:api      # api 개발 서버 (api/.env 필요)
 npm run test:api     # api e2e (api/.env.test의 테스트 전용 DB 필요)
 ```
 
-api 처음 준비: `api/.env.example`을 `api/.env`로 복사해 값 채우기 → `npm run prisma:deploy -w @household-ledger/api`(마이그레이션 적용) → `npm run build:api` → `npm run seed -w @household-ledger/api`(데모 계정).
+**Prisma 명령은 api 워크스페이스 스크립트로만 실행한다. 저장소 루트에서 `npx prisma`를 직접 치지 않는다.** (루트에서 `npx prisma init` 등을 하면 다른 버전(8)이 깔리고 루트에 필요 없는 파일이 생긴다. 2026-12-30에 실제로 있었던 일)
+
+```
+npm run prisma:status -w @household-ledger/api     # 적용 안 된 마이그레이션 확인 (읽기 전용)
+npm run prisma:deploy -w @household-ledger/api     # 마이그레이션 적용 (사용자 확인 후에만)
+npm run prisma:generate -w @household-ledger/api   # 클라이언트 생성
+```
+
+api 처음 준비: `api/.env.example`을 `api/.env`로 복사해 값 채우기 → `npm run prisma:deploy -w @household-ledger/api`(마이그레이션 적용) → `npm run build:api` → `npm run seed -w @household-ledger/api`(데모 계정, `DEMO_PASSWORD` 필요).
 스키마를 바꿀 때: `api/prisma/schema.prisma` 수정 → `npm run prisma:migrate -w @household-ledger/api -- --name 설명`.
 shared를 고친 뒤 api에서 쓰려면 `npm run build -w @household-ledger/shared` (web은 원본을 바로 씀).
 
-## API (②단계, `api/`)
+## API (②③단계, `api/`)
 
-- 인증: 모든 경로에 전역 가드(`src/auth/auth.guard.ts`). 열어 둘 곳만 `@Public()` (`/health`).
-  - ②단계 임시: `AUTH_MODE=dev`면 `x-dev-user: 이메일` 헤더로 사용자 구분. 운영(NODE_ENV=production)에서는 켜지지 않는다. ③단계에서 JWT로 교체.
-- 경로: `GET /health`, `GET /me`(기간 설정·카드/카테고리 목록 포함), `PATCH /me/settings`, `PUT /me/labels`(목록 통째로 저장 + renames로 이름 바꾸기), `GET·POST /transactions`, `PATCH·DELETE /transactions/:id`, 같은 형태로 `/installments`, `/fixed-expenses`, `POST /import`(화면 가져오기와 같은 JSON, 중복 건너뜀), `POST /ai/read-screenshot`(AI 캡처 읽기, 보관 중)
+- 인증: 모든 경로에 전역 가드(`src/auth/auth.guard.ts`). 열어 둘 곳만 `@Public()` (`/health`, `/auth/*`). `Authorization: Bearer <JWT>`만 받는다. 개발용 헤더(x-dev-user)와 AUTH_MODE는 2026-12-30에 없앴고 다시 만들지 않는다. 테스트도 실제 JWT를 발급해서 한다(`test/helpers.ts`의 `signupAs`).
+  - 토큰에는 사용자 id(sub)만 넣는다. 가드가 매 요청 DB에서 계정이 있는지 확인한다(삭제된 계정은 401).
+  - 비밀번호는 argon2id 해시만 저장, 10~128자. `password_hash`가 빈 계정은 로그인 거부. 이메일은 trim + 소문자.
+  - 로그인 실패는 이유와 관계없이 같은 401. 없는 계정도 더미 해시로 계산해 시간을 맞춘다.
+  - `JWT_SECRET`이 없거나 32자보다 짧으면 서버가 뜨지 않는다. 기본값을 만들지 않는다.
+  - 횟수 제한(IP당): 로그인 1분 10번, 회원가입 10분 5번. 서버 메모리에 세므로 서버를 여러 대로 늘리면 공용 저장소가 필요하다.
+  - 데모 계정은 **읽기 전용**. `src/auth/demo-policy.ts` 한 곳에서 GET·HEAD·OPTIONS가 아닌 요청을 모두 403으로 막는다. 새 쓰기 경로도 저절로 막히니 GET에서 데이터를 바꾸지 않는다.
+  - 데모 판별은 `DEMO_EMAIL`과 이메일이 같은지로만 한다(코드에 이메일을 적지 않음). 없으면 서버가 뜨지 않는다. `GET /me`의 `isDemo`를 화면이 쓴다. DB의 `is_demo`는 시드 안전장치용. 시드는 API를 거치지 않아 영향이 없다.
+- 경로: `GET /health`, `POST /auth/signup`, `POST /auth/login`(둘 다 `{ accessToken, user }`), `GET /me`(기간 설정·카드/카테고리 목록 포함), `PATCH /me/settings`, `PUT /me/labels`(목록 통째로 저장 + renames로 이름 바꾸기), `GET·POST /transactions`, `PATCH·DELETE /transactions/:id`, 같은 형태로 `/installments`, `/fixed-expenses`, `POST /import`(화면 가져오기와 같은 JSON, 중복 건너뜀), `POST /ai/read-screenshot`(AI 캡처 읽기, 보관 중이라 기본 404)
+- **단건 조회(`GET /transactions/:id` 등)는 만들지 않는다** (2026-12-30 결정). 화면이 목록만 쓰고 단건 조회를 부르는 곳이 없어서 목록 조회로 충분하다. 안 쓰는 경로를 두면 권한 검사와 테스트만 늘어난다. 필요한 화면이 생기면 그때 `{ id, userId }` 조건과 404로 만든다.
+- 가져오기(`src/import/import.service.ts`): 한 건씩 저장할 때와 같은 DTO로 검사하고, 한 트랜잭션으로 저장한다(실패하면 카드 목록까지 그대로). 한 번에 5000건·2MB까지. 다른 경로의 본문은 100KB까지.
 - 입력값 검사: class-validator. 카드·카테고리·결제수단은 **그 사용자 목록**에 있는 이름만 허용(`LabelsService.assertKnown`), 모르는 칸이 오면 400.
 - 구조: `src/<기능>/` 마다 controller(사용자 id는 `@CurrentUser()`로만), service(첫 인자 userId), dto. DB 응답은 shared 타입 모양(날짜는 YYYY-MM-DD)으로 바꿔서 돌려준다.
-- 시드(`src/seed.ts`): 데모 계정(`DEMO_EMAIL`, 기본 demo@example.com)에 shared 샘플 데이터만 넣는다.
+- 시드(`src/seed.ts` → `src/demo-seed.ts`): 데모 계정(`DEMO_EMAIL`, 기본 demo@example.com)에 shared 샘플 데이터만 넣는다. 여러 번 실행해도 한 벌만 남고, `DEMO_EMAIL`이 데모가 아닌 계정이면 아무것도 바꾸지 않고 멈춘다.
 - 테스트: `src/**/*.spec.ts`(단위), `test/*.e2e-spec.ts`(실제 DB). e2e는 DB 이름에 test가 없으면 실행을 거부한다.
 
 ## 목록 순서 (2026-12-28)
@@ -162,8 +182,8 @@ shared를 고친 뒤 api에서 쓰려면 `npm run build -w @household-ledger/sha
 
 ### AI(Claude) 읽기: 보관 중 (사용자 요청, 나중에 상용화할 때 다시 쓰기)
 
-- `api/src/ai/`(`POST /ai/read-screenshot`, 모델 `claude-opus-5-6`, zod 구조화 출력, `fallbacks: "default"`), `web/src/api/client.ts`. 지우지 말 것. 지금 화면에서는 부르지 않는다.
-- 키는 `api/.env`의 `ANTHROPIC_API_KEY`에만(없으면 그 기능만 503). 사용자마다 하루 `AI_DAILY_LIMIT`번(기본 5, 사용자 결정). 횟수는 지금 서버 메모리라 재시작하면 0 → 상용화 때 DB로.
+- `api/src/ai/`(`POST /ai/read-screenshot`, 모델 `claude-opus-5-6`, zod 구조화 출력, `fallbacks: "default"`), `web/src/api/client.ts`. 지우지 말 것. 지금 화면에서는 부르지 않는다. 서버도 `AI_ENABLED=true`일 때만 경로를 연다(기본 404).
+- 키는 `api/.env`의 `ANTHROPIC_API_KEY`에만(없어도 서버는 뜨고, 켰을 때 그 기능만 503). web의 `VITE_` 변수로 옮기지 않는다. 사용자마다 하루 `AI_DAILY_LIMIT`번(기본 5, 사용자 결정). 횟수는 지금 서버 메모리라 재시작하면 0 → 상용화 때 DB로.
 
 ## 구조
 

@@ -10,7 +10,7 @@ import {
   type LabelRenames,
   type LabelSettings,
 } from '@household-ledger/shared';
-import { PrismaService } from '../prisma/prisma.service.js';
+import { PrismaService, type DbClient } from '../prisma/prisma.service.js';
 
 const asList = (v: unknown): LabelOption[] | null => (Array.isArray(v) ? (v as LabelOption[]) : null);
 
@@ -23,8 +23,8 @@ const asList = (v: unknown): LabelOption[] | null => (Array.isArray(v) ? (v as L
 export class LabelsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async get(userId: string): Promise<LabelSettings> {
-    const u = await this.prisma.db.user.findUnique({
+  async get(userId: string, db: DbClient = this.prisma.db): Promise<LabelSettings> {
+    const u = await db.user.findUnique({
       where: { id: userId },
       select: { cards: true, categories: true },
     });
@@ -101,8 +101,8 @@ export class LabelsService {
   }
 
   /** 가져오기 등으로 새 이름이 생기면 목록 끝에 덧붙인다 */
-  async save(userId: string, labels: LabelSettings) {
-    await this.prisma.db.user.update({
+  async save(userId: string, labels: LabelSettings, db: DbClient = this.prisma.db) {
+    await db.user.update({
       where: { id: userId },
       data: { cards: labels.cards.map(pick), categories: labels.categories.map(pick) },
     });

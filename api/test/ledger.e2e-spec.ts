@@ -1,13 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
-import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { defaultLabels, makeSampleData } from '@household-ledger/shared';
-import { AppModule } from '../src/app.module.js';
-import { PrismaService } from '../src/prisma/prisma.service.js';
-import { setupApp } from '../src/setup-app.js';
-
-const A = { 'x-dev-user': 'alice@example.com' };
-const B = { 'x-dev-user': 'bob@example.com' };
+import { createTestApp, signupAs, type AuthHeader } from './helpers.js';
 
 const tx = {
   date: '2026-12-18',
@@ -38,17 +32,14 @@ const fixed = {
 describe('가계부 API (e2e)', () => {
   let app: INestApplication;
   let http: ReturnType<typeof request>;
+  // 실제로 가입해서 받은 JWT
+  let A: AuthHeader;
+  let B: AuthHeader;
 
   beforeAll(async () => {
-    // 안전장치: 테스트는 users 테이블을 비운다. DB 이름에 test가 없으면 실행하지 않는다.
-    if (!/test/i.test(new URL(process.env.DATABASE_URL ?? 'x://x/x').pathname)) {
-      throw new Error('e2e는 이름에 "test"가 들어간 테스트 전용 DB에서만 돌려요 (.env.test 확인).');
-    }
-    const mod = await Test.createTestingModule({ imports: [AppModule] }).compile();
-    app = mod.createNestApplication();
-    setupApp(app);
-    await app.init();
-    await app.get(PrismaService).db.$executeRawUnsafe('TRUNCATE TABLE users CASCADE');
+    app = await createTestApp();
+    A = await signupAs(app, 'alice@example.com');
+    B = await signupAs(app, 'bob@example.com');
     http = request(app.getHttpServer());
   });
 
@@ -200,6 +191,16 @@ describe('가계부 API (e2e)', () => {
     await http
       .post('/transactions')
       .set(A)
+      .send({ ...tx, date: '2026-02-30' })
+      .expect(400);
+    await http
+      .post('/transactions')
+      .set(A)
+      .send({ ...tx, amount: 3_000_000_000 })
+      .expect(400);
+    await http
+      .post('/transactions')
+      .set(A)
       .send({ ...tx, amount: 0 })
       .expect(400);
     await http
@@ -228,7 +229,7 @@ describe('가계부 API (e2e)', () => {
   });
 
   it('가져오기: 예전 파일의 비고 "선결제"·"현금"은 선결제로, 다른 비고는 버린다', async () => {
-    const O = { 'x-dev-user': 'oldfile@example.com' };
+    const O = await signupAs(app, 'oldfile@example.com');
     const old = { ...tx, place: '옛파일' };
     const res = await http
       .post('/import')
@@ -252,9 +253,14 @@ describe('가계부 API (e2e)', () => {
   });
 
   describe('카드·카테고리 사용자별 관리', () => {
-    const C = { 'x-dev-user': 'carol@example.com' };
-    const D = { 'x-dev-user': 'dave@example.com' };
+    let C: AuthHeader;
+    let D: AuthHeader;
     const base = defaultLabels();
+
+    beforeAll(async () => {
+      C = await signupAs(app, 'carol@example.com');
+      D = await signupAs(app, 'dave@example.com');
+    });
 
     it('처음에는 기본 목록', async () => {
       const me = await http.get('/me').set(C).expect(200);
@@ -388,7 +394,7 @@ describe('가계부 API (e2e)', () => {
     });
 
     it('가져오기: 목록에 없는 카드·카테고리는 회색으로 추가', async () => {
-      const E = { 'x-dev-user': 'erin@example.com' };
+      const E = await signupAs(app, 'erin@example.com');
       const res = await http
         .post('/import')
         .set(E)

@@ -12,7 +12,7 @@ import {
   MinLength,
   ValidateIf,
 } from 'class-validator';
-import { IsLabelName, PERIOD_RE } from '../common/ledger-values.js';
+import { AMOUNT_MAX, IsLabelName, PERIOD_RE } from '../common/ledger-values.js';
 
 export class CreateFixedExpenseDto {
   @IsInt()
@@ -27,6 +27,7 @@ export class CreateFixedExpenseDto {
 
   @IsInt()
   @Min(0)
+  @Max(AMOUNT_MAX)
   amount: number;
 
   @IsLabelName()
@@ -69,6 +70,7 @@ export class UpdateFixedExpenseDto {
   @IsOptional()
   @IsInt()
   @Min(0)
+  @Max(AMOUNT_MAX)
   amount?: number;
 
   @IsOptional()

@@ -9,7 +9,7 @@ import {
   Min,
   MinLength,
 } from 'class-validator';
-import { IsLabelName, DATE_RE } from '../common/ledger-values.js';
+import { AMOUNT_MAX, IsLabelName, DATE_RE } from '../common/ledger-values.js';
 
 export class CreateTransactionDto {
   @Matches(DATE_RE, { message: 'date는 YYYY-MM-DD 형식이어야 해요.' })
@@ -22,6 +22,7 @@ export class CreateTransactionDto {
 
   @IsInt()
   @Min(1)
+  @Max(AMOUNT_MAX)
   amount: number;
 
   @IsLabelName()
@@ -60,6 +61,7 @@ export class UpdateTransactionDto {
   @IsOptional()
   @IsInt()
   @Min(1)
+  @Max(AMOUNT_MAX)
   amount?: number;
 
   @IsOptional()

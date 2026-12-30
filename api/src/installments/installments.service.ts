@@ -2,7 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import type { Installment, NewInstallment } from '@household-ledger/shared';
 import { fromDbDate, toDbDate } from '../common/ledger-values.js';
 import { LabelsService } from '../labels/labels.service.js';
-import { PrismaService } from '../prisma/prisma.service.js';
+import { PrismaService, type DbClient } from '../prisma/prisma.service.js';
 import type { CreateInstallmentDto, UpdateInstallmentDto } from './installment.dto.js';
 
 type Row = Omit<Installment, 'purchaseDate'> & { purchaseDate: Date };
@@ -29,8 +29,8 @@ export class InstallmentsService {
     private readonly labels: LabelsService,
   ) {}
 
-  async list(userId: string): Promise<Installment[]> {
-    const rows = await this.prisma.db.installment.findMany({
+  async list(userId: string, db: DbClient = this.prisma.db): Promise<Installment[]> {
+    const rows = await db.installment.findMany({
       where: { userId },
       orderBy: [{ purchaseDate: 'asc' }, { createdAt: 'asc' }],
     });
@@ -45,9 +45,9 @@ export class InstallmentsService {
     return toInstallment(row as Row);
   }
 
-  async createMany(userId: string, items: NewInstallment[]): Promise<number> {
+  async createMany(userId: string, items: NewInstallment[], db: DbClient = this.prisma.db): Promise<number> {
     if (!items.length) return 0;
-    const res = await this.prisma.db.installment.createMany({
+    const res = await db.installment.createMany({
       data: items.map((t) => ({ ...t, purchaseDate: toDbDate(t.purchaseDate), userId })),
     });
     return res.count;
