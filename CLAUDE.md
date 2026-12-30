@@ -32,6 +32,7 @@
 - **환경변수는 배포 기준으로 나눈다.**
   - web: `VITE_API_URL`
   - api: `DATABASE_URL`(Supabase 풀러), `DIRECT_URL`(마이그레이션용 직접 연결), `JWT_SECRET`(필수, 32자 이상), `JWT_EXPIRES_IN`(기본 7d), `CORS_ORIGIN`(Vercel 주소, 쉼표로 여러 개), `PORT`, `TRUST_PROXY_HOPS`(배포 때 앞단 프록시 수), `DEMO_EMAIL`(필수, 이 이메일의 계정이 읽기 전용), 시드용 `DEMO_PASSWORD`
+- 배포 설정은 `render.yaml`(API), `web/vercel.json`(화면), 순서와 환경변수는 `docs/DEPLOY.md`. 배포는 마이그레이션을 자동 적용하지 않는다(빌드에서 `prisma:status`로 확인만 하고, 안 된 것이 있으면 배포 실패). Node는 22로 고정(`engines`).
 - 진행 순서: **① 화면 개편 → ② NestJS API → ③ 로그인 → ④ 배포.** 단계마다 확인받고 넘어간다.
 
 ## 화면 디자인 (2026-12-22)
@@ -149,7 +150,7 @@ npm run prisma:generate -w @household-ledger/api   # 클라이언트 생성
 ```
 
 api 처음 준비: `api/.env.example`을 `api/.env`로 복사해 값 채우기 → `npm run prisma:deploy -w @household-ledger/api`(마이그레이션 적용) → `npm run build:api` → `npm run seed -w @household-ledger/api`(데모 계정, `DEMO_PASSWORD` 필요).
-스키마를 바꿀 때: `api/prisma/schema.prisma` 수정 → `npm run prisma:migrate -w @household-ledger/api -- --name 설명`.
+스키마를 바꿀 때: `api/prisma/schema.prisma` 수정 → `npm run prisma:migrate -w @household-ledger/api -- --name 설명`. **단, 실제 데이터가 든 Supabase DB에는 이 명령(migrate dev)을 쓰지 않는다**(DB를 비우자고 물을 수 있음). 개발용 DB에서 만들고, Supabase에는 `prisma:deploy`만 쓴다.
 shared를 고친 뒤 api에서 쓰려면 `npm run build -w @household-ledger/shared` (web은 원본을 바로 씀).
 
 ## API (②③단계, `api/`)

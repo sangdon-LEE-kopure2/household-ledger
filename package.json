@@ -1,6 +1,9 @@
 {
   "name": "household-ledger",
   "private": true,
+  "engines": {
+    "node": "22.x"
+  },
   "workspaces": [
     "shared",
     "web",
