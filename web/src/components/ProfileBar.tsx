@@ -1,3 +1,7 @@
+/**
+ * 헤더의 사용자 선택 + 버튼들(새 사용자, 기간 설정, 카드·카테고리).
+ * 로그인이 생기기 전까지는 "사용자"가 이 브라우저 안의 데이터 묶음이다.
+ */
 import { useState } from 'react';
 import { CalendarRange, Plus, Tags } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -15,6 +19,7 @@ interface Props {
 
 /** 사용자(프로필) 고르기. 로그인 없이 이 브라우저 안에서 데이터를 나눈다. */
 export function ProfileBar({ profiles, current, onSelect, onCreate, onOpenSettings, onOpenLabels }: Props) {
+  // 새 사용자 버튼을 누르면 이름 입력칸으로 바뀐다
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState('');
 
@@ -27,6 +32,7 @@ export function ProfileBar({ profiles, current, onSelect, onCreate, onOpenSettin
   };
 
   return (
+    // contents: 이 div는 레이아웃에 끼지 않고, 안의 요소가 바로 헤더 줄에 놓인다
     <div className="profile-bar contents text-sm">
       <label htmlFor="profile-select" className="text-sm text-muted-foreground max-sm:sr-only">
         사용자
@@ -51,6 +57,7 @@ export function ProfileBar({ profiles, current, onSelect, onCreate, onOpenSettin
           value={name}
           onChange={(e) => setName(e.target.value)}
           onKeyDown={(e) => {
+            // isComposing: 한글 조합 중 Enter는 무시 (마지막 글자가 두 번 들어가는 문제 방지)
             if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
               e.preventDefault();
               create();

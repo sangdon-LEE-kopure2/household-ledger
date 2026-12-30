@@ -1,3 +1,11 @@
+/**
+ * 이번 기간 합계 계산 (요약 카드의 모든 숫자).
+ * 입력: 이번 기간으로 이미 걸러진 일시불·할부·고정지출 목록.
+ * 합계 구조
+ *   카드 합계 = 일시불 + 카드 고정지출 + 할부
+ *   총합      = 카드 합계 + 계좌이체 고정지출
+ *   선결제한 줄은 모든 합계에서 빠지고, 뺀 금액은 prepaid로 따로 알려 준다.
+ */
 import { UNKNOWN_COLOR } from '../constants/colors.js';
 import { defaultLabels, type LabelOption, type LabelSettings } from '../constants/labels.js';
 import { TRANSFER } from '../constants/payMethods.js';
@@ -33,6 +41,7 @@ export interface MonthTotals {
   byCategory: NamedTotal[];
 }
 
+// 숫자 배열 더하기
 const sum = (xs: number[]) => xs.reduce((s, x) => s + x, 0);
 
 /** 목록 + 목록에 없지만 내역에 쓰인 이름(회색) — 합계가 빠지지 않게 */
@@ -63,6 +72,7 @@ export function monthTotals(
   const transfer = sum(fixed.filter((f) => f.item.method === '계좌이체').map((f) => f.amount));
   const card = oneTime + fixedCard + installment;
 
+  // 카드별 합계: 목록의 카드 순서대로, 목록에 없는 카드(지운 카드 등)도 회색으로 포함
   const usedCards = [
     ...transactions.map((t) => t.card),
     ...installments.map((x) => x.item.card),
@@ -76,6 +86,7 @@ export function monthTotals(
       sum(fixed.filter((f) => f.item.method === c.name).map((f) => f.amount)),
   }));
 
+  // 카테고리별 합계: 고정지출은 카테고리가 없어서 일시불 + 할부만
   const usedCategories = [
     ...transactions.map((t) => t.category),
     ...installments.map((x) => x.item.category),

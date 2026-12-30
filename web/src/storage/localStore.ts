@@ -1,3 +1,16 @@
+/**
+ * localStorage(브라우저 안 저장 공간)를 쓰는 저장소 구현.
+ *
+ * 저장 위치(키 이름)
+ *   household-ledger:v3:profiles          사용자 목록 (이름, 기간 기준, 카드·카테고리)
+ *   household-ledger:v3:tx:<사용자id>     일시불 내역 배열
+ *   household-ledger:v3:inst:<사용자id>   할부 배열
+ *   household-ledger:v3:fixed:<사용자id>  고정지출 배열
+ *   household-ledger:v3:currentProfile    마지막으로 고른 사용자 id
+ *
+ * 데이터는 이 브라우저에만 있다. 다른 PC·브라우저와는 공유되지 않으니
+ * 옮기거나 백업할 때는 "내보내기/가져오기"(JSON 파일)를 쓴다.
+ */
 import {
   isPrepaidNote,
   makeSampleData,
@@ -8,12 +21,15 @@ import {
 } from '@household-ledger/shared';
 import type { LedgerStore, Profile } from './types';
 
+// v3: 저장 모양이 크게 바뀔 때 숫자를 올려 옛 데이터와 섞이지 않게 한다
 const PREFIX = 'household-ledger:v3';
 const PROFILES_KEY = `${PREFIX}:profiles`;
 
+// 내역 종류: 일시불(tx) / 할부(inst) / 고정지출(fixed)
 type Kind = 'tx' | 'inst' | 'fixed';
 const dataKey = (kind: Kind, profileId: string) => `${PREFIX}:${kind}:${profileId}`;
 
+// JSON으로 저장된 값을 읽는다. 없거나 깨졌으면 fallback (앱이 멈추지 않게)
 function read<T>(key: string, fallback: T): T {
   try {
     const raw = localStorage.getItem(key);
@@ -23,6 +39,7 @@ function read<T>(key: string, fallback: T): T {
   }
 }
 
+// 값을 JSON 글자로 바꿔 저장
 function write(key: string, value: unknown): void {
   localStorage.setItem(key, JSON.stringify(value));
 }
@@ -39,23 +56,29 @@ function dropNote<T>(kind: Kind, raw: T): T {
 }
 
 /** id가 있는 항목 목록을 다루는 작은 헬퍼 */
+// 종류별로 같은 4가지 동작(목록·추가·수정·삭제)을 만들어 주는 공장 함수.
+// 매번 전체 배열을 읽고 → 바꾸고 → 통째로 다시 쓴다 (개인 가계부 규모라 충분히 빠름).
+// async지만 안에서는 바로 끝나므로(동기), 연달아 불러도 서로 덮어쓰지 않는다.
 function collection<T extends { id: string }>(kind: Kind) {
   const get = (pid: string) => read<T[]>(dataKey(kind, pid), []).map((t) => dropNote(kind, t));
   return {
     async list(pid: string) {
       return get(pid);
     },
+    // 새 항목에 id를 붙여 뒤에 추가하고, 붙인 id까지 들어간 항목을 돌려준다
     async add(pid: string, items: Omit<T, 'id'>[]) {
       const added = items.map((t) => ({ ...t, id: newId() }) as T);
       write(dataKey(kind, pid), [...get(pid), ...added]);
       return added;
     },
+    // 같은 id 항목을 통째로 바꾼다
     async update(pid: string, item: T) {
       write(
         dataKey(kind, pid),
         get(pid).map((t) => (t.id === item.id ? item : t)),
       );
     },
+    // 같은 id 항목을 뺀다
     async remove(pid: string, id: string) {
       write(
         dataKey(kind, pid),
@@ -65,6 +88,7 @@ function collection<T extends { id: string }>(kind: Kind) {
   };
 }
 
+// 종류별 저장 도구
 const tx = collection<Transaction>('tx');
 const inst = collection<Installment>('inst');
 const fixed = collection<FixedExpense>('fixed');
@@ -73,6 +97,7 @@ const fixed = collection<FixedExpense>('fixed');
 async function ensureInitialized(): Promise<Profile[]> {
   const profiles = read<Profile[] | null>(PROFILES_KEY, null);
   if (profiles) return profiles;
+  // 프로필이 하나도 없을 때(처음 연 브라우저)만 실행된다. 샘플 데이터는 shared/data/sampleData.ts
   const sample: Profile = { id: newId(), name: '샘플' };
   write(PROFILES_KEY, [sample]);
   const data = makeSampleData();
@@ -82,6 +107,7 @@ async function ensureInitialized(): Promise<Profile[]> {
   return [sample];
 }
 
+// LedgerStore 약속(types.ts)을 localStorage로 채운 실제 구현
 export const localStore: LedgerStore = {
   listProfiles: ensureInitialized,
 
@@ -100,6 +126,7 @@ export const localStore: LedgerStore = {
     );
   },
 
+  // 카드·카테고리 이름 바꾸기: 그 이름을 쓰는 모든 내역도 같이 바꾼다
   async renameLabels(pid, renames) {
     const card = (n: string) => renames.cards?.[n] ?? n;
     const category = (n: string) => renames.categories?.[n] ?? n;
@@ -118,6 +145,7 @@ export const localStore: LedgerStore = {
     );
   },
 
+  // 위에서 만든 collection 함수들을 약속된 이름에 연결
   listTransactions: tx.list,
   addTransactions: tx.add,
   updateTransaction: tx.update,

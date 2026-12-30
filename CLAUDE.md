@@ -136,13 +136,38 @@ shared를 고친 뒤 api에서 쓰려면 `npm run build -w @household-ledger/sha
 
 - 인증: 모든 경로에 전역 가드(`src/auth/auth.guard.ts`). 열어 둘 곳만 `@Public()` (`/health`).
   - ②단계 임시: `AUTH_MODE=dev`면 `x-dev-user: 이메일` 헤더로 사용자 구분. 운영(NODE_ENV=production)에서는 켜지지 않는다. ③단계에서 JWT로 교체.
-- 경로: `GET /health`, `GET /me`(기간 설정·카드/카테고리 목록 포함), `PATCH /me/settings`, `PUT /me/labels`(목록 통째로 저장 + renames로 이름 바꾸기), `GET·POST /transactions`, `PATCH·DELETE /transactions/:id`, 같은 형태로 `/installments`, `/fixed-expenses`, `POST /import`(화면 가져오기와 같은 JSON, 중복 건너뜀)
+- 경로: `GET /health`, `GET /me`(기간 설정·카드/카테고리 목록 포함), `PATCH /me/settings`, `PUT /me/labels`(목록 통째로 저장 + renames로 이름 바꾸기), `GET·POST /transactions`, `PATCH·DELETE /transactions/:id`, 같은 형태로 `/installments`, `/fixed-expenses`, `POST /import`(화면 가져오기와 같은 JSON, 중복 건너뜀), `POST /ai/read-screenshot`(AI 캡처 읽기, 보관 중)
 - 입력값 검사: class-validator. 카드·카테고리·결제수단은 **그 사용자 목록**에 있는 이름만 허용(`LabelsService.assertKnown`), 모르는 칸이 오면 400.
 - 구조: `src/<기능>/` 마다 controller(사용자 id는 `@CurrentUser()`로만), service(첫 인자 userId), dto. DB 응답은 shared 타입 모양(날짜는 YYYY-MM-DD)으로 바꿔서 돌려준다.
 - 시드(`src/seed.ts`): 데모 계정(`DEMO_EMAIL`, 기본 demo@example.com)에 shared 샘플 데이터만 넣는다.
 - 테스트: `src/**/*.spec.ts`(단위), `test/*.e2e-spec.ts`(실제 DB). e2e는 DB 이름에 test가 없으면 실행을 거부한다.
 
+## 목록 순서 (2026-12-28)
+
+- 목록은 날짜순(고정지출은 그 기간의 결제일순). **같은 날짜 안에서만** 줄 앞 손잡이(⋮⋮)를 끌어서 순서를 바꾼다. 손잡이에 포커스 후 ↑↓로도 된다(키보드 우선). 다른 날짜 줄 위에는 놓이지 않는다. 그 날짜에 한 줄뿐이면 손잡이는 안 보인다.
+- 저장: 각 항목의 `order`(작을수록 위). 없으면 그 날짜 맨 아래·입력 순서. 고정지출은 같은 날짜 + 같은 결제 종류(카드/계좌이체) 안에서. 규칙은 `shared/domain/order.ts`, 화면은 `web/src/lib/useRowDrag.tsx`. API 칸 `sort_order`(마이그레이션 20261228050000).
+- 수정을 저장·취소하면 수정하던 줄로 다시 내려가서 잠깐 노랗게 표시한다.
+- 목록 머리줄(선결제·날짜·사용처…)은 스크롤해도 화면 위에 붙어 있다(sticky). 그래서 목록 카드는 overflow-hidden 대신 overflow-clip.
+- 위쪽 고정(PC, sm 이상): 탭 + 입력 폼이 화면 위에 붙는다(.sticky-top). 내려가면 그 위에 기간 ‹ › · 날짜 범위 · 총합 한 줄(.sticky-bar)이 나온다. 맨 위 헤더·기간 상세·요약 카드는 너무 커서 고정하지 않음. 고정 영역 높이는 --sticky-h 변수로 재서 목록 머리줄이 그 바로 아래 붙는다. 휴대폰은 화면이 좁아 고정하지 않음.
+
+## 캡처로 가져오기 (2026-12-28, 무료 OCR)
+
+- 토스 "○월에 쓴 돈" 같은 결제 내역 캡처(최대 5장, Ctrl+V·끌어다 놓기 가능)의 글자를 **브라우저 안에서** 읽어(tesseract.js, 한국어) **미리보기**로 보여 주고, 사용자가 확인·수정해서 체크한 줄만 일시불로 저장한다. 캡처는 저장하지도, 밖으로 보내지도 않는다.
+- OCR 파일(worker·wasm·kor/eng 데이터)은 외부 CDN이 아니라 이 앱이 `/ocr/`에서 직접 제공한다. `web/vite.config.ts`의 플러그인이 dev 서버를 켤 때·build 때 `web/scripts/copy-ocr-data.mjs`로 node_modules에서 `web/public/ocr/`로 복사한다(git 제외). 언어 데이터는 압축을 풀어 둔다(.gz면 vite dev가 Content-Encoding: gzip으로 보내서 tesseract가 멈춤). 파일이 없으면 화면에 "개발 서버를 다시 켜 주세요" 안내.
+- 한국어는 큰 모델(`@tesseract.js-data/kor` 4.0.0) + `preserve_interword_spaces`. 밝은 화면은 원본 그대로(흑백 변환하면 오히려 못 읽음), 다크 모드는 색만 뒤집어서 읽는다.
+- 글자 → 줄: `shared/domain/screenshotRows.ts`의 `parseStatementText`. 날짜 머리글("오늘", "어제", "25일 금요일", "12월 27일") 아래 [사용처 … 금액] 줄, 그 아래 줄이 카드·계좌. 머리글 전 줄은 오늘. "+" 금액(입금·취소)과 금액만 있는 줄(합계)은 뺀다. 화면에는 년도가 없으니 오늘 기준으로 정한다.
+- 카드는 화면 글자를 내 카드 이름에 맞춘다(하나만 맞을 때만). "계좌"로 나간 돈은 카드가 아니라서 체크를 빼 둔다. 카테고리는 **예전에 같은 사용처로 입력한 것**을 채운다. 비어 있는 줄은 저장 못 함.
+- 이미 입력한 내역(날짜·사용처·금액·카드가 같음)과 캡처 여러 장에 겹쳐 찍힌 줄은 체크를 빼거나 한 번만 넣는다.
+- 테스트용 캡처는 가짜 화면만(실제 내역 캡처는 확인 후 바로 지운다).
+
+### AI(Claude) 읽기: 보관 중 (사용자 요청, 나중에 상용화할 때 다시 쓰기)
+
+- `api/src/ai/`(`POST /ai/read-screenshot`, 모델 `claude-opus-5-6`, zod 구조화 출력, `fallbacks: "default"`), `web/src/api/client.ts`. 지우지 말 것. 지금 화면에서는 부르지 않는다.
+- 키는 `api/.env`의 `ANTHROPIC_API_KEY`에만(없으면 그 기능만 503). 사용자마다 하루 `AI_DAILY_LIMIT`번(기본 5, 사용자 결정). 횟수는 지금 서버 메모리라 재시작하면 0 → 상용화 때 DB로.
+
 ## 구조
+
+쉬운 설명(React 화면 구성, 데이터 흐름)은 `docs/STRUCTURE.md`. 코드 주석은 한국어로, 파일 맨 위에 그 파일의 역할을 적는다.
 
 ```
 household-ledger/
@@ -151,19 +176,22 @@ household-ledger/
 │     ├─ components/ui/ shadcn/ui 부품 (button, input, card, tabs, table, label, separator)
 │     ├─ lib/          utils.ts(cn), ui.ts(목록 표 공통 클래스)
 │     ├─ components/   폼(EntryForm·InstallmentForm·FixedExpenseForm, 공통 formKit), 목록, Summary, Tabs,
-│     │                ProfileBar, PeriodSettingsForm, LabelManager(카드·카테고리 관리), DataTools, Badge, OptionPicker
+│     │                ProfileBar, PeriodSettingsForm, LabelManager(카드·카테고리 관리), DataTools, Badge, OptionPicker,
+│     │                ScreenshotImport(캡처로 가져오기)
+│     ├─ lib/ocr.ts    브라우저 OCR (tesseract.js)
+│     ├─ api/          client.ts (API 서버 호출, VITE_API_URL. 지금은 보관 중인 AI 읽기용)
 │     ├─ hooks/        useProfiles(사용자·기간 설정), useLedger(일시불·할부·고정지출)
 │     └─ storage/      LedgerStore 인터페이스(types), localStorage 구현(localStore, 키 household-ledger:v3:*), index의 store
 ├─ shared/src/         web·api 공용
 │  ├─ constants/       기본 카드·카테고리 목록, 목록 검사 규칙(labels.ts), 결제수단
-│  ├─ domain/          period(기간), installments(회차·잔액), fixedExpenses(기간별 고정지출), monthTotals(합계)
+│  ├─ domain/          period(기간), installments(회차·잔액), fixedExpenses(기간별 고정지출), monthTotals(합계), screenshotRows(캡처 읽은 줄 정리)
 │  ├─ data/sampleData  샘플 데이터 (가짜만)
 │  ├─ ledgerFile.ts    JSON 가져오기/내보내기 형식·검사·중복 판단
 │  ├─ types.ts, utils.ts
 │  └─ index.ts         모두 여기서 export → `import { ... } from '@household-ledger/shared'`
 ├─ api/                NestJS + Prisma
 │  ├─ prisma/          schema.prisma, migrations/
-│  ├─ src/             auth/ me/ labels/ transactions/ installments/ fixed-expenses/ import/ health/ prisma/ common/, seed.ts
+│  ├─ src/             auth/ me/ labels/ transactions/ installments/ fixed-expenses/ import/ ai/ health/ prisma/ common/, seed.ts
 │  └─ test/            e2e
 └─ private/            실데이터 JSON (git 제외)
 ```

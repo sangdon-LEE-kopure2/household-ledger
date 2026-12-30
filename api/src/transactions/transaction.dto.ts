@@ -1,4 +1,14 @@
-import { IsBoolean, IsInt, IsOptional, IsString, Matches, MaxLength, Min, MinLength } from 'class-validator';
+import {
+  IsBoolean,
+  IsInt,
+  IsOptional,
+  IsString,
+  Matches,
+  Max,
+  MaxLength,
+  Min,
+  MinLength,
+} from 'class-validator';
 import { IsLabelName, DATE_RE } from '../common/ledger-values.js';
 
 export class CreateTransactionDto {
@@ -28,6 +38,12 @@ export class CreateTransactionDto {
   @IsOptional()
   @IsBoolean()
   prepaid?: boolean;
+  /** 같은 날짜 안의 순서 (끌어서 바꾼 것) */
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(100000)
+  order?: number;
 }
 
 export class UpdateTransactionDto {
@@ -62,6 +78,12 @@ export class UpdateTransactionDto {
   @IsOptional()
   @IsBoolean()
   prepaid?: boolean;
+  /** 같은 날짜 안의 순서 (끌어서 바꾼 것) */
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(100000)
+  order?: number;
 }
 
 export class ListQueryDto {

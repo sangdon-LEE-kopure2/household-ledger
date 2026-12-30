@@ -1,3 +1,8 @@
+/**
+ * 선결제 체크박스. 결제일 전에 미리 갚은 줄을 표시한다.
+ * 체크 여부는 내역의 prepaid 값(할부·고정지출은 기간별 prepaidPeriods)에 저장되고,
+ * 합계 계산(shared/domain/monthTotals.ts)에서 빠진다.
+ */
 /** 목록 줄 맨 앞의 선결제 체크박스. 체크하면 그 줄은 합계에서 빠진다. Space로도 켜고 끈다. */
 export function PrepaidCheck({
   checked,
@@ -10,6 +15,7 @@ export function PrepaidCheck({
   onChange: () => void;
 }) {
   return (
+    // 기본 체크박스라서 Tab으로 이동, Space로 켜고 끄기가 저절로 된다
     <input
       type="checkbox"
       className="prepaid-check size-4 cursor-pointer align-middle accent-primary"

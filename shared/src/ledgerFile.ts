@@ -1,3 +1,4 @@
+import { compareDateOrder } from './domain/order.js';
 import { LABEL_NAME_MAX } from './constants/labels.js';
 import type {
   FixedExpense,
@@ -29,6 +30,7 @@ type Raw = Record<string, unknown>;
 
 // 카드·카테고리는 사용자마다 다르므로 여기서는 이름 모양만 본다.
 // 목록에 없는 이름은 가져올 때 사용자 목록에 회색으로 추가된다 (withMissingLabels).
+// 들어온 값 검사 도구들. 파일은 사람이 직접 고칠 수도 있어서 모든 칸을 의심하고 확인한다
 const isLabel = (v: unknown): v is string =>
   typeof v === 'string' && v.trim() === v && v.length > 0 && v.length <= LABEL_NAME_MAX;
 const isCard = isLabel;
@@ -44,8 +46,10 @@ const periods = (v: unknown): string[] | undefined => {
   const list = [...new Set(v.filter(isPeriod))].sort();
   return list.length ? list : undefined;
 };
+// '53,200원' 같은 글자 금액도 숫자로
 const num = (v: unknown) => (typeof v === 'string' ? Number(v.replace(/[,원₩\s]/g, '')) : Number(v));
 
+// 배열의 각 항목을 parse로 검사. 통과하면 결과에, 실패하면 'N번째: 이유'를 errors에 모은다 (한 건이 틀려도 나머지는 가져온다)
 function parseList<T>(list: unknown, label: string, errors: string[], parse: (r: Raw) => T | string): T[] {
   if (list === undefined) return [];
   if (!Array.isArray(list)) {
@@ -61,6 +65,7 @@ function parseList<T>(list: unknown, label: string, errors: string[], parse: (r:
   return out;
 }
 
+// 항목 하나 검사: 올바르면 저장할 모양으로, 아니면 오류 문구(글자)를 돌려준다
 const parseTransaction = (r: Raw): NewTransaction | string => {
   const amount = num(r.amount);
   if (!isDate(r.date)) return '날짜 형식 오류';
@@ -76,8 +81,15 @@ const parseTransaction = (r: Raw): NewTransaction | string => {
     category: r.category,
     content: str(r.content),
     ...(r.prepaid === true || isPrepaidNote(r.note) ? { prepaid: true } : {}),
+    ...orderOf(r),
   };
 };
+
+/** 같은 날짜 안 순서 (0 이상 정수만) */
+const orderOf = (r: Raw): { order?: number } =>
+  Number.isInteger(r.order) && (r.order as number) >= 0 && (r.order as number) <= 100000
+    ? { order: r.order as number }
+    : {};
 
 const parseInstallment = (r: Raw): NewInstallment | string => {
   const monthlyAmount = num(r.monthlyAmount);
@@ -97,6 +109,7 @@ const parseInstallment = (r: Raw): NewInstallment | string => {
     category: r.category,
     content: str(r.content),
     ...(periods(r.prepaidPeriods) ? { prepaidPeriods: periods(r.prepaidPeriods) } : {}),
+    ...orderOf(r),
   };
 };
 
@@ -119,11 +132,13 @@ const parseFixed = (r: Raw): NewFixedExpense | string => {
   const pp = periods(r.prepaidPeriods);
   if (pp) item.prepaidPeriods = pp;
   if (isPeriod(r.endPeriod)) item.endPeriod = r.endPeriod;
+  Object.assign(item, orderOf(r));
   if (r.amountByPeriod && typeof r.amountByPeriod === 'object')
     item.amountByPeriod = r.amountByPeriod as Record<string, number>;
   return item;
 };
 
+// 가져오기 입구: JSON 글자 → { 데이터, 오류 목록 }
 export function parseLedgerFile(text: string): { data: LedgerFile; errors: string[] } {
   const empty: LedgerFile = { transactions: [], installments: [], fixedExpenses: [] };
   let json: unknown;
@@ -160,17 +175,31 @@ export const instKey = (t: NewInstallment) =>
   ['inst', t.purchaseDate, t.place, t.monthlyAmount, t.months, t.card].join('|');
 export const fixedKey = (t: NewFixedExpense) => ['fixed', t.day, t.place, t.method, t.content].join('|');
 
+// 내보낼 때 id는 뺀다 (가져올 때 새 id를 붙이므로)
 const strip = <T extends { id: string }>({ id: _id, ...rest }: T) => rest;
 
+// 내보내기: 보기 좋게 정렬하고 들여쓰기 2칸 JSON으로
 export function toLedgerFile(data: {
   transactions: Transaction[];
   installments: Installment[];
   fixedExpenses: FixedExpense[];
 }): string {
   const file: LedgerFile = {
-    transactions: [...data.transactions].sort((a, b) => a.date.localeCompare(b.date)).map(strip),
+    transactions: [...data.transactions]
+      .sort(
+        compareDateOrder(
+          (t) => t.date,
+          (t) => t.order,
+        ),
+      )
+      .map(strip),
     installments: [...data.installments]
-      .sort((a, b) => a.purchaseDate.localeCompare(b.purchaseDate))
+      .sort(
+        compareDateOrder(
+          (t) => t.purchaseDate,
+          (t) => t.order,
+        ),
+      )
       .map(strip),
     fixedExpenses: [...data.fixedExpenses].sort((a, b) => a.day - b.day).map(strip),
   };

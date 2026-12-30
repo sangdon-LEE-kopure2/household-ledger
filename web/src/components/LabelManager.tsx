@@ -1,3 +1,12 @@
+/**
+ * 카드·카테고리 관리 패널 (사용자마다 따로).
+ * 할 수 있는 것: 추가 · 이름/색 바꾸기 · 순서(↑↓, 순서 = 입력 칸 번호) · 삭제 · 카드별 이용기간 시작일
+ *
+ * 패널 안에서 고치는 동안은 "초안(Row 목록)"만 바뀌고, 저장을 눌러야 실제로 반영된다.
+ * 저장할 때 원래 이름(orig)과 새 이름을 비교해 "바뀐 이름 목록(renames)"을 만들고,
+ * App이 그 목록으로 기존 내역의 카드·카테고리 이름도 같이 바꾼다.
+ * 이미 내역에서 쓰는 이름은 삭제할 수 없다 (내역의 배지가 깨지지 않게).
+ */
 import { useState, type KeyboardEvent } from 'react';
 import {
   LABEL_NAME_MAX,
@@ -18,6 +27,7 @@ import { Badge } from './Badge';
 /** 새로 추가할 때 차례로 쓰는 색 */
 const PALETTE = ['#a4c2f4', '#b6d7a8', '#ffe599', '#f9cb9c', '#d5a6bd', '#a2c4c9', '#b4a7d6', '#ea9999'];
 
+// 패널 안에서 고치는 한 줄 (입력칸이라 시작일도 글자로 들고 있다)
 interface Row {
   key: string;
   /** 원래 이름 (새로 추가한 줄은 없음). 이름을 바꾸면 내역도 같이 바뀐다 */
@@ -28,6 +38,7 @@ interface Row {
   startDay: string;
 }
 
+// React key용 일련번호. 이름은 바뀔 수 있어서 key로 못 쓴다
 let seq = 0;
 const toRows = (list: LabelOption[]): Row[] =>
   list.map((o) => ({
@@ -49,12 +60,15 @@ interface ListProps {
   defaultStartDay?: number;
 }
 
+// 카드 목록 또는 카테고리 목록 하나 (같은 컴포넌트를 두 번 쓴다)
 function LabelList({ title, kind, rows, onChange, usage, defaultStartDay }: ListProps) {
   const [newName, setNewName] = useState('');
   const [newColor, setNewColor] = useState(PALETTE[rows.length % PALETTE.length]);
 
+  // 한 줄의 일부만 바꾸기
   const update = (key: string, patch: Partial<Row>) =>
     onChange(rows.map((r) => (r.key === key ? { ...r, ...patch } : r)));
+  // 위/아래 줄과 자리 바꾸기
   const move = (i: number, d: number) => {
     const j = i + d;
     if (j < 0 || j >= rows.length) return;
@@ -62,6 +76,7 @@ function LabelList({ title, kind, rows, onChange, usage, defaultStartDay }: List
     [next[i], next[j]] = [next[j], next[i]];
     onChange(next);
   };
+  // 새 줄 추가 후, 다음 새 줄에 쓸 색을 미리 골라 둔다
   const add = () => {
     const name = newName.trim();
     if (!name) return;
@@ -88,6 +103,7 @@ function LabelList({ title, kind, rows, onChange, usage, defaultStartDay }: List
       </h3>
       <ol className="flex flex-col">
         {rows.map((r, i) => {
+          // used: 이 이름을 쓰는 내역 수 (0보다 크면 삭제 버튼 비활성), renamed: 이름을 바꿨는지
           const used = r.orig ? (usage.get(r.orig) ?? 0) : 0;
           const renamed = r.orig !== undefined && r.name.trim() !== r.orig;
           return (
@@ -212,12 +228,14 @@ interface Props {
 }
 
 /** 사용자별 카드·카테고리 관리: 추가, 이름·색 바꾸기, 순서, 삭제(안 쓰는 것만) */
+// useState(() => ...): 처음 한 번만 초안을 만든다 (렌더마다 다시 만들지 않게)
 export function LabelManager({ value, defaultStartDay, usage, onSave, onClose }: Props) {
   const [cards, setCards] = useState(() => toRows(value.cards));
   const [categories, setCategories] = useState(() => toRows(value.categories));
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
 
+  // 저장: 초안 → 저장 모양으로 정리 → 바뀐 이름 목록 만들기 → 검사(shared/constants/labels.ts) → 저장
   const save = async () => {
     const strip = (rows: Row[]) =>
       rows.map((r) => ({
@@ -233,6 +251,7 @@ export function LabelManager({ value, defaultStartDay, usage, onSave, onClose }:
       );
     const labels = { cards: strip(cards), categories: strip(categories) };
     const renames = { cards: renamesOf(cards), categories: renamesOf(categories) };
+    // 이름 비었음/중복/너무 김, 계좌이체와 같은 이름 등을 검사. 문제가 있으면 안내만 하고 저장 안 함
     const problem = validateLabels(labels) ?? validateRenames(value, labels, renames);
     if (problem) return setError(problem);
     setSaving(true);

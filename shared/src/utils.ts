@@ -1,9 +1,14 @@
+/**
+ * 날짜·금액 글자 만들기 같은 작은 도구들. 시간대 문제를 피하려고 날짜는 항상 '내 PC 시간' 기준 YYYY-MM-DD 글자로 다룬다.
+ */
 const pad = (n: number) => String(n).padStart(2, '0');
 
+// Date → 'YYYY-MM-DD' (toISOString은 UTC라 한국 시간 새벽에 하루 밀리므로 직접 만든다)
 export function toDateString(d: Date): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
+// 입력 폼의 기본 날짜 (매일 아침 전날 사용분을 넣으므로)
 export function yesterday(): string {
   const d = new Date();
   d.setDate(d.getDate() - 1);
@@ -15,6 +20,7 @@ export function currentMonth(): string {
   return toDateString(new Date()).slice(0, 7);
 }
 
+// '2026-12' + 1 → '2027-01' (Date가 13월을 다음 해 1월로 알아서 바꿔 준다)
 export function shiftMonth(month: string, delta: number): string {
   const [y, m] = month.split('-').map(Number);
   const d = new Date(y, m - 1 + delta, 1);
@@ -39,6 +45,7 @@ export function formatDateLabel(date: string): string {
   return `${m}/${d} (${w})`;
 }
 
+// 새 항목 id (브라우저·Node 모두 있는 무작위 UUID)
 export function newId(): string {
   return crypto.randomUUID();
 }

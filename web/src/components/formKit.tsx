@@ -6,10 +6,13 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
 
+// 그냥 Enter인지 (Ctrl/⌘ 없이, 한글 조합 중도 아님).
+// 한글 입력 중 Enter는 글자 확정용이라 다음 칸 이동으로 처리하면 마지막 글자가 사라지거나 두 번 들어간다.
 export const isPlainEnter = (e: KeyboardEvent) =>
   e.key === 'Enter' && !e.ctrlKey && !e.metaKey && !e.nativeEvent.isComposing;
 
 /** Enter를 누르면 다음 칸으로 이동 */
+// 사용 예: <TextField onKeyDown={enterTo(amountRef)} /> → Enter 누르면 금액 칸으로
 export const enterTo = (next: RefObject<HTMLInputElement | null>) => (e: KeyboardEvent<HTMLInputElement>) => {
   if (isPlainEnter(e)) {
     e.preventDefault();
@@ -21,6 +24,8 @@ export const enterTo = (next: RefObject<HTMLInputElement | null>) => (e: Keyboar
  * 저장 요청을 다음 렌더로 미룬다.
  * (선택 칸이 Ctrl+Enter 직전에 입력 중이던 값을 먼저 확정할 수 있게)
  */
+// requested를 true로 바꿔 한 번 더 그린 뒤, 그 다음 effect에서 submit을 부른다.
+// (effect에 의존성 배열이 없어서 매 렌더 뒤 실행되지만, requested가 true일 때만 저장한다)
 export function useDeferredSubmit(submit: () => void) {
   const [requested, setRequested] = useState(false);
   useEffect(() => {
@@ -38,13 +43,14 @@ export function useDeferredSubmit(submit: () => void) {
     onFormKeyDown: (e: KeyboardEvent<HTMLFormElement>) => {
       if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) request(e);
     },
-    /** 마지막 쪽 칸(내용·비고): Enter 저장 */
+    /** 마지막 칸(내용 등): Enter 저장 */
     enterSaves: (e: KeyboardEvent<HTMLInputElement>) => {
       if (isPlainEnter(e)) request(e);
     },
   };
 }
 
+// '53,200' → 53200
 export const parseAmount = (text: string) => Number(text.replace(/,/g, ''));
 
 interface TextFieldProps {
@@ -62,6 +68,7 @@ interface TextFieldProps {
   numeric?: boolean;
 }
 
+// 라벨 + 입력칸 한 묶음. 금액 칸은 입력하는 대로 콤마를 붙여 보여 준다
 export function TextField({
   id,
   label,
@@ -109,6 +116,7 @@ export interface FormMessage {
   error: boolean;
 }
 
+// 저장 결과 안내 줄 (초록: 성공, 빨강: 오류). aria-live: 화면 낭독기가 바뀐 문구를 읽어 준다
 export function StatusLine({ message }: { message: FormMessage | null }) {
   return (
     <p

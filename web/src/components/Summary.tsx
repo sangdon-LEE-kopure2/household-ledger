@@ -1,9 +1,14 @@
+/**
+ * 요약 카드: 이번 기간 합계(일시불·카드 고정지출·할부·카드 합계·계좌이체·총합)와
+ * 카드별·카테고리별 금액 배지. 계산은 shared/domain/monthTotals.ts가 하고 여기는 보여 주기만 한다.
+ */
 import { formatWon, type MonthTotals, type NamedTotal } from '@household-ledger/shared';
 import { Card, CardContent } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
 import { cn } from '@/lib/utils';
 import { Badge } from './Badge';
 
+// 카드별 / 카테고리별 한 줄. 0원인 항목은 숨기고 큰 금액부터
 function SummaryRow({ title, rows }: { title: string; rows: NamedTotal[] }) {
   const visible = rows.filter((r) => r.total > 0).sort((a, b) => b.total - a.total);
   return (
@@ -25,6 +30,7 @@ function SummaryRow({ title, rows }: { title: string; rows: NamedTotal[] }) {
   );
 }
 
+// 숫자 하나 (라벨 + 금액). strong이면 크게 (총합)
 function Figure({ label, value, strong }: { label: string; value: number; strong?: boolean }) {
   return (
     <div className="flex flex-col gap-0.5">
@@ -36,6 +42,7 @@ function Figure({ label, value, strong }: { label: string; value: number; strong
   );
 }
 
+// PC는 6칸 한 줄, 휴대폰은 3칸씩 두 줄
 export function Summary({ totals }: { totals: MonthTotals }) {
   return (
     <Card className="summary mb-4 gap-0 py-0">

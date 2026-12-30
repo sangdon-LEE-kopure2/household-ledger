@@ -1,3 +1,8 @@
+/**
+ * 카드·카테고리·내용(고정지출 결제수단 등)을 키보드로 빠르게 고르는 칸.
+ * 목록 순서 번호(1, 2, 3…)가 붙어 있어서 "2 Enter"처럼 숫자만으로도 고를 수 있다.
+ * <T extends string>: 고르는 값의 타입을 부르는 쪽에서 정한다 (예: 결제수단 이름).
+ */
 import { useEffect, useMemo, useState, type KeyboardEvent, type RefObject } from 'react';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -20,6 +25,7 @@ interface Props<T extends string> {
   inputRef: RefObject<HTMLInputElement | null>;
 }
 
+// 비교용: 가운뎃점·공백 빼고 소문자로 ('집·용품' ≒ '집용품')
 const normalize = (s: string) => s.replace(/[·\s]/g, '').toLowerCase();
 
 /**
@@ -37,14 +43,17 @@ export function OptionPicker<T extends string>({
   onDone,
   inputRef,
 }: Props<T>) {
+  // query: 칸에 보이는 글자, highlight: ↑↓로 가리키는 항목 번호, focused: 목록을 펼칠지
   const [query, setQuery] = useState(value ?? '');
   const [highlight, setHighlight] = useState(0);
   const [focused, setFocused] = useState(false);
 
+  // 바깥에서 값이 바뀌면(수정 모드 진입, 저장 후 초기화) 칸 글자도 맞춘다
   useEffect(() => {
     setQuery(value ?? '');
   }, [value]);
 
+  // 입력한 글자에 맞는 선택지. 숫자만 넣으면 그 번호 하나, 글자면 이름에 포함된 것들
   const filtered = useMemo(() => {
     const q = query.trim();
     if (q === '' || q === value) return options;
@@ -55,16 +64,19 @@ export function OptionPicker<T extends string>({
     return options.filter((o) => normalize(o.name).includes(normalize(q)));
   }, [query, value, options]);
 
+  // 선택지가 바뀌면 지금 고른 항목(없으면 첫 항목)을 가리킨다
   useEffect(() => {
     const idx = filtered.findIndex((o) => o.name === value);
     setHighlight(idx >= 0 ? idx : 0);
   }, [filtered, value]);
 
+  // 항목 고르기: 부모에 알리고 칸에도 이름을 채운다
   const pick = (name: string) => {
     onChange(name as T);
     setQuery(name);
   };
 
+  // 키보드 처리: ↑↓ 이동 / Enter 고르고 다음 칸 / Esc 원래대로 / Tab·Ctrl+Enter 입력 중이던 것 확정
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'ArrowDown') {
       e.preventDefault();
@@ -107,10 +119,12 @@ export function OptionPicker<T extends string>({
           setQuery(e.target.value);
           setHighlight(0);
         }}
+        // 칸에 들어오면 글자를 전부 선택 → 바로 새로 입력하면 덮어쓴다
         onFocus={(e) => {
           setFocused(true);
           e.target.select();
         }}
+        // 칸을 떠나면 목록을 닫고, 고르지 않은 입력은 원래 값으로 되돌린다
         onBlur={() => {
           setFocused(false);
           setQuery(value ?? '');
@@ -127,6 +141,7 @@ export function OptionPicker<T extends string>({
                 'flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5',
                 i === highlight ? 'bg-accent' : 'hover:bg-accent/60',
               )}
+              // click 대신 mousedown: 칸의 blur(목록 닫힘)보다 먼저 실행되게. preventDefault로 포커스도 유지
               onMouseDown={(e) => {
                 e.preventDefault();
                 pick(o.name);

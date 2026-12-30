@@ -16,6 +16,7 @@ type Row = {
   startPeriod: string;
   endPeriod: string | null;
   amountByPeriod: unknown;
+  order: number | null;
 };
 
 const toFixed = (r: Row): FixedExpense => {
@@ -30,6 +31,7 @@ const toFixed = (r: Row): FixedExpense => {
     ...(r.prepaidPeriods?.length ? { prepaidPeriods: r.prepaidPeriods } : {}),
     startPeriod: r.startPeriod,
     ...(r.endPeriod ? { endPeriod: r.endPeriod } : {}),
+    ...(r.order != null ? { order: r.order } : {}),
     ...(Object.keys(amounts).length ? { amountByPeriod: amounts } : {}),
   } as FixedExpense;
 };

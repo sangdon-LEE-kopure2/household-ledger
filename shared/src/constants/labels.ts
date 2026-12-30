@@ -1,3 +1,7 @@
+/**
+ * 카드·카테고리 목록의 모양, 기본 목록, 검사 함수.
+ * 검사는 화면(카드·카테고리 패널)과 서버(PUT /me/labels)가 같은 함수를 써서 규칙이 어긋나지 않게 한다.
+ */
 import { DEFAULT_CARDS } from './cards.js';
 import { DEFAULT_CATEGORIES } from './categories.js';
 import { TRANSFER } from './payMethods.js';
@@ -30,13 +34,16 @@ export const LABEL_COUNT_MAX = 50;
 /** 가져오기로 새로 생긴 이름에 붙이는 기본 색 */
 export const NEW_LABEL_COLOR = '#bdbdbd';
 
+// 새 사용자용 기본 목록 (원본이 바뀌지 않게 복사본을 만든다)
 export const defaultLabels = (): LabelSettings => ({
   cards: DEFAULT_CARDS.map((c) => ({ ...c })),
   categories: DEFAULT_CATEGORIES.map((c) => ({ ...c })),
 });
 
+// '#a4c2f4' 같은 6자리 색만 허용
 const HEX = /^#[0-9a-f]{6}$/i;
 
+// 목록 하나 검사: 개수, 빈 이름·공백·길이·중복, 색 형식, 시작일(카드만 1~28)
 function checkList(list: unknown, what: string, isCard: boolean): string | null {
   if (!Array.isArray(list)) return `${what} 목록 형식 오류`;
   if (list.length === 0) return `${what}는 1개 이상 있어야 해요.`;
@@ -84,6 +91,7 @@ export function validateRenames(before: LabelSettings, after: LabelSettings, ren
 }
 
 /** 새 목록에서 빠진 이름 (이름 바꾸기로 옮겨진 것은 빼고) */
+// 서버에서 사용: 지운 이름을 쓰는 내역이 있는지 확인할 때
 export function removedLabels(before: LabelSettings, after: LabelSettings, renames: LabelRenames = {}) {
   const gone = (oldList: LabelOption[], newList: LabelOption[], map: Record<string, string> = {}) =>
     oldList.map((o) => o.name).filter((n) => !newList.some((o) => o.name === n) && !(n in map));
@@ -98,6 +106,7 @@ export function withMissingLabels(
   labels: LabelSettings,
   used: { cards: string[]; categories: string[] },
 ): { labels: LabelSettings; added: { cards: string[]; categories: string[] } } {
+  // 목록에 없는 이름만 골라 회색으로 뒤에 붙인다 (계좌이체는 카드가 아니므로 제외)
   const add = (list: LabelOption[], names: string[], skip?: string) => {
     const missing = [...new Set(names)].filter((n) => n && n !== skip && !list.some((o) => o.name === n));
     return { list: [...list, ...missing.map((name) => ({ name, color: NEW_LABEL_COLOR }))], missing };

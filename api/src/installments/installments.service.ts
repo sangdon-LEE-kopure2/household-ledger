@@ -18,6 +18,7 @@ const toInstallment = ({ purchaseDate, ...r }: Row & Record<string, unknown>): I
     category: r.category,
     content: r.content,
     ...((r.prepaidPeriods as string[] | undefined)?.length ? { prepaidPeriods: r.prepaidPeriods } : {}),
+    ...(r.order != null ? { order: r.order } : {}),
   }) as Installment;
 
 /** 할부. 모든 쿼리에 userId 조건 (user-scope 검사로 강제) */

@@ -1,3 +1,9 @@
+/**
+ * 고정지출을 기간마다 펼쳐서 보여 주기.
+ * 저장은 "매월 day일, 기본 금액, 시작 기간(~해지 기간)" 한 건이고,
+ * 기간마다 그 기간의 결제 날짜·금액(따로 고친 금액이 있으면 그 값)·선결제 여부를 계산한다.
+ */
+import { compareDateOrder } from './order.js';
 import type { FixedExpense } from '../types.js';
 import type { LabelOption } from '../constants/labels.js';
 import { cardPeriod, dateInPeriod, periodDiff, periodRange, type PeriodSettings } from './period.js';
@@ -13,6 +19,7 @@ export interface FixedInPeriod {
   prepaid: boolean;
 }
 
+// 이 기간에 나오는지: 시작 기간 이후이고, 해지했다면 해지 기간까지
 export function isActive(item: FixedExpense, period: string): boolean {
   if (periodDiff(item.startPeriod, period) < 0) return false;
   if (item.endPeriod && periodDiff(item.endPeriod, period) > 0) return false;
@@ -40,14 +47,21 @@ export function fixedInPeriod(
     .filter((item) => isActive(item, period))
     .map((item) => ({
       item,
+      // 카드는 그 카드의 이용기간 안 날짜, 계좌이체는 결제하는 달 날짜
       date:
         item.method === '계좌이체'
           ? transferDate(period, item.day, s)
           : dateInPeriod(period, item.day, cardPeriod(s, cards, item.method)),
+      // 이 기간만 따로 고친 금액이 있으면 그 값
       amount: item.amountByPeriod?.[period] ?? item.amount,
       prepaid: item.prepaidPeriods?.includes(period) ?? false,
     }))
-    .sort((a, b) => a.date.localeCompare(b.date));
+    .sort(
+      compareDateOrder(
+        (x) => x.date,
+        (x) => x.item.order,
+      ),
+    );
 }
 
 /** 계좌이체를 월초(1~15일)/월말(16일~)로 나눌 때 */

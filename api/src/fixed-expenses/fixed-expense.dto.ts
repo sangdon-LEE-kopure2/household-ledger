@@ -45,6 +45,12 @@ export class CreateFixedExpenseDto {
 
   @Matches(PERIOD_RE, { message: 'startPeriod는 YYYY-MM 형식이어야 해요.' })
   startPeriod: string;
+  /** 같은 날짜 안의 순서 (끌어서 바꾼 것) */
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(100000)
+  order?: number;
 }
 
 export class UpdateFixedExpenseDto {
@@ -94,4 +100,10 @@ export class UpdateFixedExpenseDto {
   @IsOptional()
   @IsObject()
   amountByPeriod?: Record<string, number>;
+  /** 같은 날짜 안의 순서 (끌어서 바꾼 것) */
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(100000)
+  order?: number;
 }

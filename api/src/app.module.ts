@@ -1,5 +1,6 @@
 import { Global, Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
+import { AiModule } from './ai/ai.module.js';
 import { AuthGuard } from './auth/auth.guard.js';
 import { APP_CONFIG, loadConfig } from './config.js';
 import { FixedExpensesModule } from './fixed-expenses/fixed-expenses.module.js';
@@ -28,6 +29,7 @@ class ConfigModule {}
     InstallmentsModule,
     FixedExpensesModule,
     ImportModule,
+    AiModule,
   ],
   controllers: [HealthController],
   // 모든 경로에 인증 가드. 열어 둘 곳만 @Public()

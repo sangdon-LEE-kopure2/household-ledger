@@ -7,6 +7,10 @@ export interface AppConfig {
   /** dev: 로그인 대신 x-dev-user 헤더로 사용자 구분 (②단계 전용, 운영에서는 금지) */
   authMode: 'dev' | 'jwt';
   isProduction: boolean;
+  /** 캡처 읽기(AI)용. 없으면 그 기능만 꺼진다. 브라우저로 절대 보내지 않는다 */
+  anthropicApiKey: string | null;
+  /** 사용자 한 명이 하루에 캡처 읽기를 쓸 수 있는 횟수 */
+  aiDailyLimit: number;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
@@ -28,6 +32,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       .filter(Boolean),
     authMode,
     isProduction,
+    anthropicApiKey: env.ANTHROPIC_API_KEY?.trim() || null,
+    aiDailyLimit: Math.max(0, Number(env.AI_DAILY_LIMIT ?? 5) || 0),
   };
 }
 

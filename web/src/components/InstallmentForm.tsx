@@ -1,3 +1,9 @@
+/**
+ * 할부 입력 폼. 구조와 키보드 흐름은 일시불 폼(EntryForm.tsx)과 같고 칸만 다르다.
+ * 칸: 구매일 · 사용처 · 월 결제액 · 개월 · 카드 · 카테고리 · 내용
+ * 몇 회차인지, 남은 금액은 저장하지 않고 화면에서 그때그때 계산한다 (shared/domain/installments.ts).
+ * 그래서 달이 지나도 데이터를 고칠 필요가 없다.
+ */
 import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'react';
 import {
   formatAmount,
@@ -34,6 +40,7 @@ interface Props {
 
 /** 할부 입력: 월 결제액과 개월 수를 넣으면 회차·잔액은 자동 계산 */
 export function InstallmentForm({ cards, categories, onAdd, editing, onUpdate, onCancelEdit }: Props) {
+  // 칸마다 상태 하나씩 (금액·개월은 글자로 들고 있다가 저장할 때 숫자로)
   const [purchaseDate, setPurchaseDate] = useState(yesterday);
   const [place, setPlace] = useState('');
   const [amountText, setAmountText] = useState('');
@@ -51,10 +58,12 @@ export function InstallmentForm({ cards, categories, onAdd, editing, onUpdate, o
   const categoryRef = useRef<HTMLInputElement>(null);
   const contentRef = useRef<HTMLInputElement>(null);
 
+  // 처음 나타나면 사용처 칸에 커서
   useEffect(() => {
     placeRef.current?.focus();
   }, []);
 
+  // 수정할 할부가 들어오면 폼에 채운다
   useEffect(() => {
     if (!editing) return;
     setPurchaseDate(editing.purchaseDate);
@@ -68,6 +77,7 @@ export function InstallmentForm({ cards, categories, onAdd, editing, onUpdate, o
     placeRef.current?.focus();
   }, [editing]);
 
+  // 구매일만 남기고 비운다
   const clear = () => {
     setPlace('');
     setAmountText('');
@@ -93,6 +103,7 @@ export function InstallmentForm({ cards, categories, onAdd, editing, onUpdate, o
     ref.current?.focus();
   };
 
+  // 검사 → 수정이면 onUpdate, 아니면 onAdd. 할부는 2개월 이상만
   const submit = () => {
     if (!purchaseDate) return fail('구매일을 입력해 주세요.', dateRef);
     if (!place.trim()) return fail('사용처를 입력해 주세요.', placeRef);

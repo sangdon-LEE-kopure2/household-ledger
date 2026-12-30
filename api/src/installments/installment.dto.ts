@@ -46,6 +46,12 @@ export class CreateInstallmentDto {
   @ArrayMaxSize(600)
   @Matches(PERIOD_RE, { each: true, message: 'prepaidPeriods는 YYYY-MM 목록이어야 해요.' })
   prepaidPeriods?: string[];
+  /** 같은 날짜 안의 순서 (끌어서 바꾼 것) */
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(100000)
+  order?: number;
 }
 
 export class UpdateInstallmentDto {
@@ -88,4 +94,10 @@ export class UpdateInstallmentDto {
   @ArrayMaxSize(600)
   @Matches(PERIOD_RE, { each: true, message: 'prepaidPeriods는 YYYY-MM 목록이어야 해요.' })
   prepaidPeriods?: string[];
+  /** 같은 날짜 안의 순서 (끌어서 바꾼 것) */
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(100000)
+  order?: number;
 }

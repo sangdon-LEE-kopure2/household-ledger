@@ -16,32 +16,38 @@ export interface PeriodSettings {
 
 export const DEFAULT_PERIOD: PeriodSettings = { startDay: 1 };
 
+// '2026-12-05' → { y: 2026, m: 12, d: 5 }
 const parse = (date: string) => {
   const [y, m, d] = date.split('-').map(Number);
   return { y, m, d };
 };
 
+// 연·월 → 'YYYY-MM'. 월이 0이나 13이어도 Date가 앞뒤 해로 맞춰 준다
 const key = (y: number, m: number) => {
   const dt = new Date(y, m - 1, 1);
   return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}`;
 };
 
 /** 날짜가 속한 기간 키 */
+// 예) 시작일 18: 12/20 → '2026-12', 12/10 → '2026-11' (시작일 전이면 앞 기간)
 export function periodOf(date: string, s: PeriodSettings): string {
   const { y, m, d } = parse(date);
   return d >= s.startDay ? key(y, m) : key(y, m - 1);
 }
 
+// 오늘이 속한 기간
 export function currentPeriod(s: PeriodSettings): string {
   return periodOf(toDateString(new Date()), s);
 }
 
+// 앞뒤 기간으로 이동 (화면의 ‹ ›)
 export function shiftPeriod(period: string, delta: number): string {
   const [y, m] = period.split('-').map(Number);
   return key(y, m + delta);
 }
 
 /** 두 기간 사이 개월 수 (b - a) */
+// 할부 회차 계산에 쓴다: 구매 기간부터 몇 기간 지났는지
 export function periodDiff(a: string, b: string): number {
   const [ay, am] = a.split('-').map(Number);
   const [by, bm] = b.split('-').map(Number);
@@ -52,6 +58,7 @@ export function periodDiff(a: string, b: string): number {
 export function periodRange(period: string, s: PeriodSettings): { start: string; end: string } {
   const [y, m] = period.split('-').map(Number);
   const start = new Date(y, m - 1, s.startDay);
+  // Date(y, m, 0)처럼 일이 0이면 앞달 말일이 된다 → 시작일 1이면 이번 달 말일
   const end = new Date(y, m, s.startDay - 1); // 다음 달 시작일 전날
   return { start: toDateString(start), end: toDateString(end) };
 }
@@ -63,6 +70,7 @@ export function inPeriod(date: string, period: string, s: PeriodSettings): boole
 /** 기간 안에서 "매월 day일"에 해당하는 날짜. 그 달에 없는 날(31일 등)은 말일로. */
 export function dateInPeriod(period: string, day: number, s: PeriodSettings): string {
   const [y, m] = period.split('-').map(Number);
+  // 시작일보다 앞선 날짜는 다음 달 쪽에 있다 (예: 18일 기준에서 5일 → 다음 달 5일)
   const month = day >= s.startDay ? m : m + 1;
   const last = new Date(y, month, 0).getDate();
   return toDateString(new Date(y, month - 1, Math.min(day, last)));
@@ -73,6 +81,7 @@ export function paymentDate(period: string, s: PeriodSettings): string | null {
   if (!s.payDay) return null;
   const { end } = periodRange(period, s);
   const { y, m, d } = parse(end);
+  // 결제일이 기간 끝날보다 뒤면 같은 달, 아니면 다음 달
   const sameMonth = s.payDay > d;
   return toDateString(new Date(y, sameMonth ? m - 1 : m, s.payDay));
 }
@@ -97,6 +106,7 @@ export interface PeriodSpan {
 
 /** 이 기간에 카드들의 이용기간을 모두 덮는 범위와 시작일별 묶음 */
 export function periodSpan(period: string, s: PeriodSettings, cards: readonly LabelOption[]): PeriodSpan {
+  // 시작일별로 카드 묶기 (예: 18일 → [국민, BC], 20일 → [현대])
   const byDay = new Map<number, string[]>();
   for (const c of cards) {
     const d = c.startDay ?? s.startDay;
@@ -109,6 +119,7 @@ export function periodSpan(period: string, s: PeriodSettings, cards: readonly La
   return {
     start: groups[0].start,
     end: groups[groups.length - 1].end,
+    // 모든 카드가 같은 시작일이면 묶음 표시는 안 한다
     groups: groups.length > 1 ? groups : [],
   };
 }

@@ -1,3 +1,9 @@
+/**
+ * 고정지출 등록 폼 (월세·통신비·구독처럼 매달 나가는 돈).
+ * 한 번 등록하면 지금 보고 있는 기간(startPeriod)부터 매 기간 목록에 자동으로 나온다.
+ * 결제수단 = 사용자의 카드들 + '계좌이체'. 계좌이체는 카드 합계가 아니라 계좌이체 합계로 간다.
+ * 특정 달만 금액이 다르면 목록에서 그 달 금액만 바꿀 수 있다 (FixedExpenseList.tsx).
+ */
 import { useEffect, useMemo, useRef, useState, type FormEvent, type RefObject } from 'react';
 import {
   payMethodOptions,
@@ -35,6 +41,7 @@ interface Props {
 
 /** 고정지출 등록: 한 번 등록하면 매 기간 자동으로 나온다 */
 export function FixedExpenseForm({ cards, period, onAdd, editing, onUpdate, onCancelEdit }: Props) {
+  // 결제수단 선택지: 카드 목록 뒤에 계좌이체를 붙인다 (카드 목록이 바뀔 때만 다시 만든다)
   const methodOptions = useMemo(() => payMethodOptions(cards), [cards]);
   const [dayText, setDayText] = useState('');
   const [place, setPlace] = useState('');
@@ -49,10 +56,12 @@ export function FixedExpenseForm({ cards, period, onAdd, editing, onUpdate, onCa
   const methodRef = useRef<HTMLInputElement>(null);
   const contentRef = useRef<HTMLInputElement>(null);
 
+  // 고정지출은 결제일 칸부터 입력
   useEffect(() => {
     dayRef.current?.focus();
   }, []);
 
+  // 수정할 항목이 들어오면 폼에 채운다
   useEffect(() => {
     if (!editing) return;
     setDayText(String(editing.day));
@@ -87,6 +96,7 @@ export function FixedExpenseForm({ cards, period, onAdd, editing, onUpdate, onCa
     ref.current?.focus();
   };
 
+  // 검사 → 저장. 금액 0원도 허용 (매달 바뀌는 항목은 일단 0으로 두고 달마다 넣을 수 있게)
   const submit = () => {
     if (!(day >= 1 && day <= 31)) return fail('결제일을 1~31로 입력해 주세요.', dayRef);
     if (!place.trim()) return fail('사용처를 입력해 주세요.', placeRef);
@@ -102,6 +112,7 @@ export function FixedExpenseForm({ cards, period, onAdd, editing, onUpdate, onCa
       onCancelEdit?.();
       return;
     }
+    // 새로 등록하면 지금 보고 있는 기간부터 나온다
     onAdd({ ...fields, startPeriod: period });
     setMessage({ text: `등록했어요: ${summary}`, error: false });
     clear();

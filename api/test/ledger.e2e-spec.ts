@@ -161,6 +161,20 @@ describe('가계부 API (e2e)', () => {
       await http.patch(`/transactions/${ids.tx}`).set(B).send({ prepaid: false }).expect(404);
     });
 
+    it('같은 날짜 안 순서(order): 저장되고, 잘못된 값은 400', async () => {
+      const r = await http.patch(`/transactions/${ids.tx}`).set(A).send({ order: 3 }).expect(200);
+      expect(r.body.order).toBe(3);
+      const i = await http.patch(`/installments/${ids.inst}`).set(A).send({ order: 0 }).expect(200);
+      expect(i.body.order).toBe(0);
+      const f = await http.patch(`/fixed-expenses/${ids.fixed}`).set(A).send({ order: 1 }).expect(200);
+      expect(f.body.order).toBe(1);
+      const list = await http.get('/transactions').set(A).expect(200);
+      expect(list.body.find((t: { id: string }) => t.id === ids.tx).order).toBe(3);
+      await http.patch(`/transactions/${ids.tx}`).set(A).send({ order: -1 }).expect(400);
+      await http.patch(`/transactions/${ids.tx}`).set(A).send({ order: 1.5 }).expect(400);
+      await http.patch(`/transactions/${ids.tx}`).set(B).send({ order: 0 }).expect(404);
+    });
+
     it('A는 삭제할 수 있다', async () => {
       await http.delete(`/installments/${ids.inst}`).set(A).expect(204);
       expect((await http.get('/installments').set(A)).body).toEqual([]);

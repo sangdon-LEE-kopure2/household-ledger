@@ -1,3 +1,10 @@
+/**
+ * 고른 사용자의 내역(일시불·할부·고정지출)을 읽고 바꾸는 훅.
+ *
+ * 규칙: 먼저 저장소에 저장(await) → 성공하면 화면 상태(useState)도 같게 바꾼다.
+ *       그래서 새로고침해도 화면과 저장 내용이 같다.
+ * 여기 있는 목록은 "전체 기간"이다. 이번 기간만 고르는 건 App에서 shared 함수로 한다.
+ */
 import { useEffect, useState } from 'react';
 import { store } from '../storage';
 import type {
@@ -17,7 +24,10 @@ export function useLedger(profileId: string | null) {
   const [installments, setInstallments] = useState<Installment[]>([]);
   const [fixedExpenses, setFixedExpenses] = useState<FixedExpense[]>([]);
 
+  // 사용자가 바뀔 때마다 그 사용자의 내역을 다시 읽는다
   useEffect(() => {
+    // 빠르게 사용자를 바꾸면 이전 사용자의 읽기 결과가 늦게 도착할 수 있다.
+    // cancelled 표시로 늦게 온 옛 결과는 버린다.
     let cancelled = false;
     setTransactions([]);
     setInstallments([]);
@@ -39,11 +49,13 @@ export function useLedger(profileId: string | null) {
     };
   }, [profileId]);
 
+  // 사용자 없이 저장하려 하면 바로 오류 (실수 방지)
   const pid = () => {
     if (!profileId) throw new Error('사용자가 선택되지 않았어요.');
     return profileId;
   };
 
+  // 여러 건 추가 (가져오기·캡처 저장). 한 건 추가도 이 함수를 쓴다
   const addTransactions = async (items: NewTransaction[]) => {
     if (!items.length) return;
     const added = await store.addTransactions(pid(), items);
@@ -62,11 +74,13 @@ export function useLedger(profileId: string | null) {
     setFixedExpenses((prev) => [...prev, ...added]);
   };
 
+  // 화면에서 쓸 값과 함수들
   return {
     transactions,
     installments,
     fixedExpenses,
     addTransaction: (t: NewTransaction) => addTransactions([t]),
+    addTransactions,
     removeTransaction: async (id: string) => {
       await store.removeTransaction(pid(), id);
       setTransactions((prev) => prev.filter((t) => t.id !== id));
@@ -93,6 +107,7 @@ export function useLedger(profileId: string | null) {
       await store.removeFixedExpense(pid(), id);
       setFixedExpenses((prev) => prev.filter((t) => t.id !== id));
     },
+    // 카드·카테고리 이름 변경을 저장소와 화면 목록 모두에 반영 (바뀐 게 없으면 아무것도 안 함)
     renameLabels: async (renames: LabelRenames) => {
       const cards = renames.cards ?? {};
       const cats = renames.categories ?? {};
@@ -108,6 +123,7 @@ export function useLedger(profileId: string | null) {
       );
       setFixedExpenses((prev) => prev.map((t) => ({ ...t, method: card(t.method) })));
     },
+    // JSON 파일 가져오기: 세 종류를 차례로 추가 (기존 내역은 그대로 두고 덧붙인다)
     importFile: async (data: LedgerFile) => {
       await addTransactions(data.transactions);
       await addInstallments(data.installments);
